@@ -20,4 +20,4 @@ some relevant links to add, please submit a PR or propose the link [here](https:
 
 ## Tools
 
-* [xray_sqflite_inspector](https://pub.dev/packages/xray_sqflite_inspector): browse, query and edit a sqflite database from the [xRay](https://xrayinspector.dev) desktop app (macOS, Windows, Linux) while the app runs. Works with `sqflite`, `sqflite_common_ffi` and `sqflite_sqlcipher`, through the app's own `Database`.
+* [xray_sqflite_inspector](https://pub.dev/packages/xray_sqflite_inspector): browse, query and edit a sqflite database from the [xRay](https://xrayinspector.dev) desktop app (macOS, Windows, Linux) while the app runs. Works with `sqflite`, `sqflite_common_ffi` and `sqflite_sqlcipher`, through the app's own `Database`. Commercial: inspecting needs an xRay subscription or license (plans on the [xRay site](https://xrayinspector.dev)).
