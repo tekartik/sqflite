@@ -26,4 +26,14 @@ void main() {
       expect(await mixin.fixPath('file:x.db'), 'file:x.db');
     }
   });
+
+  test('opfs needs a web worker', () {
+    expect(
+      () => createDatabaseFactoryFfiWeb(
+        noWebWorker: true,
+        options: SqfliteFfiWebOptions(opfs: true),
+      ),
+      throwsArgumentError,
+    );
+  });
 }

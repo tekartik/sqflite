@@ -74,6 +74,11 @@ DatabaseFactory createDatabaseFactoryFfiWeb({
   String? tag,
 }) {
   var webOptions = options ??= SqfliteFfiWebOptions();
+  if (noWebWorker && (webOptions.opfs ?? false)) {
+    throw ArgumentError(
+      'opfs needs a web worker, it does not work with noWebWorker: true',
+    );
+  }
   SqfliteFfiWebContext? context;
   return _SqfliteDatabaseFactoryFfiWeb(tag: tag ?? 'ffi_web', (
     String method, [

@@ -4,7 +4,7 @@ description: >-
   Use when customizing or debugging sqflite on the web with
   package:sqflite_common_ffi_web beyond the default factory:
   createDatabaseFactoryFfiWeb, SqfliteFfiWebOptions (sqlite3WasmUri,
-  sharedWorkerUri, indexedDbName, inMemory, forceAsBasicWorker), serving
+  sharedWorkerUri, indexedDbName, inMemory, opfs, forceAsBasicWorker), serving
   sqlite3.wasm and sqflite_sw.js from another location or name, the
   sw_js_file pubspec override, several isolated IndexedDB stores,
   sqfliteFfiWebLoadSqlite3Wasm and sqfliteFfiWebStartSharedWorker,
@@ -88,6 +88,16 @@ final databaseFactoryCustomWeb = createDatabaseFactoryFfiWeb(
   the page (or the worker) goes away; `indexedDbName` is ignored (up to
   1.2.0+1 the option was ignored and the databases went to IndexedDB). For a
   single temporary database, `inMemoryDatabasePath` as the path is enough.
+* `opfs: true`: each database is stored in its own directory of the origin
+  private file system instead of IndexedDB, on disk rather than as an
+  in-memory image. The page's factories then share a basic worker, kept
+  across hot restarts (OPFS synchronous access handles only exist in
+  dedicated workers), so not with
+  `noWebWorker: true`, and a database opened in one tab cannot be opened in
+  another until it is closed there or that tab's worker goes away
+  (`NoModificationAllowedError`).
+  `ATTACH DATABASE` of a database the factory has not opened fails, and
+  `indexedDbName` is ignored.
 * `forceAsBasicWorker` is `@visibleForTesting` (used by
   `databaseFactoryFfiWebBasicWebWorker`): forces a dedicated `Worker`
   instead of a `SharedWorker`. Do not set it in application code.
