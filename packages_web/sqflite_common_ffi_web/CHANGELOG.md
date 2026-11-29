@@ -1,3 +1,9 @@
+## 1.2.3-wip
+
+* The message port of each request to the web worker is closed once it is answered: every reply
+  stayed in memory (a long-running app grew by hundreds of MB, and the shared worker kept the
+  previous page alive after a reload).
+
 ## 1.2.2
 
 * dart2wasm: an int beyond 2^53 sent to the web worker is no longer rounded
