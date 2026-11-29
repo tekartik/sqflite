@@ -42,6 +42,9 @@ abstract class RawMessageSender {
     }
     final zone = Zone.current;
     messageChannel.port1.onmessage = (web.MessageEvent event) {
+      // One reply per request: an open port with a handler is never garbage
+      // collected, and it would keep the reply alive.
+      messageChannel.port1.close();
       zone.run(() {
         var data = event.data?.dartifyValueStrict();
         if (_debug) {
