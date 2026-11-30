@@ -1,5 +1,8 @@
 // ignore_for_file: avoid_print
 
+@TestOn('vm')
+library;
+
 import 'package:path/path.dart';
 import 'package:process_run/shell.dart';
 import 'package:test/test.dart';

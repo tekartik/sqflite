@@ -11,15 +11,29 @@ Future<void> main() async {
 }
 
 /// Run using ffi (io or web)
-Future<void> mainFfi({bool? noWorker, bool? webBasicWorker}) async {
-  await initFfi(noWorker: noWorker, webBasicWorker: webBasicWorker);
+Future<void> mainFfi({
+  bool? noWorker,
+  bool? webBasicWorker,
+  bool? webOpfs,
+}) async {
+  await initFfi(
+    noWorker: noWorker,
+    webBasicWorker: webBasicWorker,
+    webOpfs: webOpfs,
+  );
   await runFfi();
 }
 
 /// Init Ffi for io or web
 ///
 /// if [noWorker] is true, no isolate is used on io and no web worker is used on the web.
-Future<void> initFfi({bool? noWorker, bool? webBasicWorker}) async {
+/// if [webOpfs] is true, the databases are stored in OPFS on the web when the
+/// browser supports it (IndexedDB otherwise).
+Future<void> initFfi({
+  bool? noWorker,
+  bool? webBasicWorker,
+  bool? webOpfs,
+}) async {
   noWorker ??= false;
   // getDatabasesPath implementation is lame, use the default one
   // but we could also use path_provider
@@ -29,6 +43,16 @@ Future<void> initFfi({bool? noWorker, bool? webBasicWorker}) async {
   if (kIsWeb) {
     if (noWorker) {
       databaseFactoryOrNull = databaseFactoryFfiWebNoWebWorker;
+    } else if (webOpfs ?? false) {
+      if (await sqfliteFfiWebOpfsSupported()) {
+        // ignore: avoid_print
+        print('OPFS storage');
+        databaseFactoryOrNull = databaseFactoryFfiWebOpfs;
+      } else {
+        // ignore: avoid_print
+        print('OPFS not supported by this browser, IndexedDB storage');
+        databaseFactoryOrNull = databaseFactoryFfiWeb;
+      }
     } else {
       webBasicWorker ??= false;
       if (webBasicWorker) {

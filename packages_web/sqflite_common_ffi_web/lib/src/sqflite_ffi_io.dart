@@ -1,5 +1,7 @@
 import 'package:sqflite_common/sqlite_api.dart';
 
+import 'web/load_sqlite_common.dart' show SqfliteFfiWebOptions;
+
 /// The sqflite database factory for the web, using `package:sqlite3`
 /// compiled to WebAssembly.
 ///
@@ -41,6 +43,19 @@ DatabaseFactory get databaseFactoryFfiWebBasicWebWorker =>
     throw UnsupportedError(
       _webOnlyMessage('databaseFactoryFfiWebBasicWebWorker'),
     );
+
+/// The database factory for ffi web storing the databases in OPFS.
+///
+/// Web only: throws [UnsupportedError] on io.
+DatabaseFactory get databaseFactoryFfiWebOpfs =>
+    throw UnsupportedError(_webOnlyMessage('databaseFactoryFfiWebOpfs'));
+
+/// Whether this browser can store databases in OPFS.
+///
+/// Always false on io ([options] is ignored).
+Future<bool> sqfliteFfiWebOpfsSupported({
+  SqfliteFfiWebOptions? options,
+}) async => false;
 
 String _webOnlyMessage(String name) =>
     '$name is only supported on the web, use the sqflite plugin '

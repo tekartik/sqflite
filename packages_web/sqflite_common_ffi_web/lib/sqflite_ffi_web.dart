@@ -20,7 +20,9 @@ export 'src/sqflite_ffi.dart'
     show
         databaseFactoryFfiWeb,
         databaseFactoryFfiWebNoWebWorker,
-        databaseFactoryFfiWebBasicWebWorker;
+        databaseFactoryFfiWebBasicWebWorker,
+        databaseFactoryFfiWebOpfs,
+        sqfliteFfiWebOpfsSupported;
 export 'src/web/load_sqlite.dart'
     show
         SqfliteFfiWebContext,

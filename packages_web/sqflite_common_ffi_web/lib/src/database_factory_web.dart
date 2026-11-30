@@ -9,6 +9,8 @@ import 'package:sqflite_common_ffi_web/src/sqflite_ffi_impl_web.dart'
     show SqfliteFfiHandlerWeb;
 import 'package:sqflite_common_ffi_web/src/sw/constants.dart';
 import 'package:sqflite_common_ffi_web/src/utils.dart';
+import 'package:sqflite_common_ffi_web/src/web/load_sqlite_common.dart'
+    show sqfliteFfiWebOptionsFromMap;
 import 'package:sqflite_common_ffi_web/src/web/load_sqlite_web.dart'
     show
         SqfliteFfiWebContextExt,
@@ -37,6 +39,29 @@ var databaseFactoryFfiWebBasicWorkerImpl = () {
 var databaseFactoryFfiWebImpl = () {
   return createDatabaseFactoryFfiWeb();
 }();
+
+/// The Ffi database factory storing the databases in OPFS.
+var databaseFactoryFfiWebOpfsImpl = () {
+  return createDatabaseFactoryFfiWeb(options: SqfliteFfiWebOptions(opfs: true));
+}();
+
+/// Asks the OPFS worker (the one of [databaseFactoryFfiWebOpfsImpl], or of
+/// [options] with `opfs: true`) whether it can store databases in OPFS.
+Future<bool> sqfliteFfiWebOpfsSupportedImpl({
+  SqfliteFfiWebOptions? options,
+}) async {
+  final factory = options == null
+      ? databaseFactoryFfiWebOpfsImpl
+      : createDatabaseFactoryFfiWeb(
+          options: sqfliteFfiWebOptionsFromMap({
+            ...options.toMap(),
+            'opfs': true,
+          }),
+        );
+  return await (factory as SqfliteDatabaseFactoryMixin).invokeMethod<bool>(
+    methodOpfsSupported,
+  );
+}
 
 final _initLock = Lock();
 

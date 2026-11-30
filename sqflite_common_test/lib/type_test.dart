@@ -34,6 +34,19 @@ Future<int> _updateValue(int id, dynamic value) async {
 /// Special runtime trick to known whether we are in the javascript world
 const _isRunningAsJavascript = identical(1, 1.0);
 
+/// An integer beyond 2^53 read back: an int on io, a BigInt on the web
+/// (dart2js), either on dart2wasm (a BigInt through the web worker, an int
+/// without web worker, ints having 64 bits there).
+Matcher _bigIntegerMatcher(SqfliteTestContext context, BigInt value) {
+  if (!context.isWeb) {
+    return equals(value.toInt());
+  }
+  if (_isRunningAsJavascript) {
+    return equals(value);
+  }
+  return anyOf(equals(value), equals(value.toInt()));
+}
+
 /// Run type tests.
 void run(SqfliteTestContext context) {
   var factory = context.databaseFactory;
@@ -82,7 +95,7 @@ void run(SqfliteTestContext context) {
       //devPrint('2^62: ${pow(2, 62)} ${await getValue(id)}');
       expect(
         await _getValue(id),
-        context.isWeb ? BigInt.parse('4611686018427387904') : pow(2, 62),
+        _bigIntegerMatcher(context, BigInt.parse('4611686018427387904')),
         reason: '2^62: ${pow(2, 62)} ${await _getValue(id)}',
       );
 
@@ -99,7 +112,7 @@ void run(SqfliteTestContext context) {
       //devPrint('${value} ${await getValue(id)}');
       expect(
         await _getValue(id),
-        value,
+        _bigIntegerMatcher(context, maxValueBigInt),
         reason: '$value ${await _getValue(id)}',
       );
 
@@ -118,7 +131,7 @@ void run(SqfliteTestContext context) {
       //devPrint('${value} ${await getValue(id)}');
       expect(
         await _getValue(id),
-        value,
+        _bigIntegerMatcher(context, minValueBigInt),
         reason: '$value ${await _getValue(id)}',
       );
 
@@ -493,7 +506,7 @@ void run(SqfliteTestContext context) {
           id = await _insertValue(value);
           expect(
             await _getValue(id),
-            BigInt.from(value),
+            _bigIntegerMatcher(context, BigInt.from(value)),
             reason: 'int: $value',
           );
         }

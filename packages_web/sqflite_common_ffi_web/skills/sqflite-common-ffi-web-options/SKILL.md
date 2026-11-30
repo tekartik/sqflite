@@ -4,7 +4,8 @@ description: >-
   Use when customizing or debugging sqflite on the web with
   package:sqflite_common_ffi_web beyond the default factory:
   createDatabaseFactoryFfiWeb, SqfliteFfiWebOptions (sqlite3WasmUri,
-  sharedWorkerUri, indexedDbName, inMemory, opfs, forceAsBasicWorker), serving
+  sharedWorkerUri, indexedDbName, inMemory, opfs, forceAsBasicWorker), OPFS
+  storage (databaseFactoryFfiWebOpfs, sqfliteFfiWebOpfsSupported), serving
   sqlite3.wasm and sqflite_sw.js from another location or name, the
   sw_js_file pubspec override, several isolated IndexedDB stores,
   sqfliteFfiWebLoadSqlite3Wasm and sqfliteFfiWebStartSharedWorker,
@@ -88,16 +89,28 @@ final databaseFactoryCustomWeb = createDatabaseFactoryFfiWeb(
   the page (or the worker) goes away; `indexedDbName` is ignored (up to
   1.2.0+1 the option was ignored and the databases went to IndexedDB). For a
   single temporary database, `inMemoryDatabasePath` as the path is enough.
-* `opfs: true`: each database is stored in its own directory of the origin
-  private file system instead of IndexedDB, on disk rather than as an
-  in-memory image. The page's factories then share a basic worker, kept
-  across hot restarts (OPFS synchronous access handles only exist in
-  dedicated workers), so not with
-  `noWebWorker: true`, and a database opened in one tab cannot be opened in
-  another until it is closed there or that tab's worker goes away
-  (`NoModificationAllowedError`).
+* `opfs: true` (1.3.0, also the ready-made `databaseFactoryFfiWebOpfs`): each
+  database is stored in its own directory of the origin private file system
+  instead of IndexedDB, on disk rather than as an in-memory image. The page's
+  OPFS factories then share a dedicated worker, kept across hot restarts
+  (OPFS synchronous access handles only exist in dedicated workers), so not
+  with `noWebWorker: true` (`ArgumentError`), and a database opened in one
+  tab cannot be opened in another until it is closed there or that tab's
+  worker goes away (`NoModificationAllowedError`).
   `ATTACH DATABASE` of a database the factory has not opened fails, and
-  `indexedDbName` is ignored.
+  `indexedDbName` is ignored. A `sqflite_sw.js` built before 1.3.0 is
+  rejected with a hint to run setup again.
+  * Choose the factory with `await sqfliteFfiWebOpfsSupported()` (pass the
+    same `options:` for a custom worker url): asked to the worker, false in an
+    insecure context, without synchronous access handles or when OPFS is
+    refused (private browsing). No synchronous check exists: the page does
+    not see the synchronous access handles. Decide once: never fall back to
+    the IndexedDB factory after a failed open or a locked database, it holds
+    other databases (nothing is migrated; `readDatabaseBytes()` /
+    `writeDatabaseBytes()` to move one).
+  * Chrome bug: leaving or reloading a page while a database is being written
+    can freeze the tab a few times in a hundred (headless Chrome 157); the
+    data stays intact and the database opens again once the tab is closed.
 * `forceAsBasicWorker` is `@visibleForTesting` (used by
   `databaseFactoryFfiWebBasicWebWorker`): forces a dedicated `Worker`
   instead of a `SharedWorker`. Do not set it in application code.

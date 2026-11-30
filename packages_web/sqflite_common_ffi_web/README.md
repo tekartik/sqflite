@@ -95,6 +95,7 @@ For Windows and Linux too, see
 | Factory | SQLite runs | Files needed | Use it for |
 |---|---|---|---|
 | `databaseFactoryFfiWeb` | in a shared worker (a basic worker when shared workers are not available, Android Chrome) | `sqlite3.wasm`, `sqflite_sw.js` | apps (default) |
+| `databaseFactoryFfiWebOpfs` | in a dedicated worker, databases on disk (OPFS) | `sqlite3.wasm`, `sqflite_sw.js` | large databases, one tab at a time per database, see [OPFS storage](#opfs-storage-opt-in) |
 | `databaseFactoryFfiWebNoWebWorker` | in the page | `sqlite3.wasm` | tools, demos, tests: a long query blocks the page, not safe across tabs |
 | `createDatabaseFactoryFfiWeb(options: ...)` | as above | as above | other file locations or names, another IndexedDB name, an in memory store (`SqfliteFfiWebOptions`) |
 
@@ -167,29 +168,54 @@ used. In this case it is not cross-tab safe.
 
 ### OPFS storage (opt-in)
 
-By default the databases live in an in-memory image persisted in IndexedDB, so
-a database takes its size in memory, and more while the image grows. With
-`SqfliteFfiWebOptions(opfs: true)` each database is stored in its own directory
-of the origin private file system (OPFS) instead, and stays on disk:
+New in 1.3.0. By default the databases live in an in-memory image persisted in
+IndexedDB, so a database takes its size in memory, and more while the image
+grows. `databaseFactoryFfiWebOpfs` stores each database in its own directory of
+the origin private file system (OPFS) instead, on disk. Check that the browser
+supports it, and fall back to the default factory only when it does not:
 
 ```dart
-final databaseFactoryOpfs = createDatabaseFactoryFfiWeb(
-  options: SqfliteFfiWebOptions(opfs: true),
-);
+final factory = await sqfliteFfiWebOpfsSupported()
+    ? databaseFactoryFfiWebOpfs
+    : databaseFactoryFfiWeb;
 ```
 
-- The databases are handled by a basic worker, shared by the page's factories
-  and kept across hot restarts: OPFS synchronous access handles only exist in
-  dedicated workers. It does not work with `noWebWorker: true`.
-- A database is locked by the worker that opened it until it is closed or
-  deleted, or the worker goes away with its page: opening it from another tab
-  meanwhile fails with `NoModificationAllowedError`. Deleting it removes its
-  directory.
-- Only databases opened through the factory are stored: attaching any other
-  database with `ATTACH DATABASE` fails.
-- `indexedDbName` is ignored, and the databases of the IndexedDB store are not
-  moved: export them with `readDatabaseBytes()` and import them with
-  `writeDatabaseBytes()` if needed.
+`sqfliteFfiWebOpfsSupported()` asks the worker, the only place where OPFS
+synchronous access handles exist (the page cannot see them, so there is no
+synchronous check). It answers false in an insecure context (http other than
+`localhost`), in a browser without synchronous access handles, or when the
+browser refuses OPFS (some private browsing modes). It throws when
+`sqflite_sw.js` is missing or was built before 1.3.0: run
+`dart run sqflite_common_ffi_web:setup` again.
+
+For other worker or `sqlite3.wasm` locations, use
+`createDatabaseFactoryFfiWeb(options: SqfliteFfiWebOptions(opfs: true, ...))`
+and check with `sqfliteFfiWebOpfsSupported(options: ...)`.
+
+Before choosing it:
+
+- **The two factories store different databases.** Decide once and keep the
+  choice: do not switch to the IndexedDB factory after a failed open or a
+  database locked by another tab, the app would see another, empty, set of
+  databases. The databases of the IndexedDB store are not moved: export them
+  with `readDatabaseBytes()` and import them with `writeDatabaseBytes()` if
+  needed. `indexedDbName` is ignored.
+- **One tab at a time per database.** A database is locked by the worker that
+  opened it until it is closed or deleted, or the worker goes away with its
+  page: opening it from another tab meanwhile fails with
+  `NoModificationAllowedError`. The default factory shares one worker between
+  tabs instead.
+- **Chrome: leaving or reloading a page while it writes can freeze the tab.**
+  A Chrome bug with OPFS synchronous access handles, not specific to sqflite:
+  in our tests (headless Chrome 157), a few times in a hundred the next page
+  never ran. The data stays intact, and the database opens again once the
+  frozen tab is closed.
+- The databases are handled by a dedicated worker, shared by the OPFS
+  factories of the page and kept across hot restarts. It does not work with
+  `noWebWorker: true` (`ArgumentError`).
+- Deleting a database removes its directory. Only databases opened through the
+  factory are stored: attaching any other database with `ATTACH DATABASE`
+  fails.
 
 ### No file access
 

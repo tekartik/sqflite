@@ -25,5 +25,13 @@ void main() {
       webOnly('databaseFactoryFfiWebBasicWebWorker'),
     );
     expect(createDatabaseFactoryFfiWeb, webOnly('createDatabaseFactoryFfiWeb'));
+    expect(
+      () => databaseFactoryFfiWebOpfs,
+      webOnly('databaseFactoryFfiWebOpfs'),
+    );
+  });
+
+  test('opfs is not supported on io', () async {
+    expect(await sqfliteFfiWebOpfsSupported(), isFalse);
   });
 }

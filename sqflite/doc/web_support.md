@@ -45,4 +45,30 @@ For desktop too, see [one code base for mobile, desktop and web](../README.md#on
   not safe when several tabs use the same database.
 * Slower than native, experimental.
 
+## OPFS storage (opt-in)
+
+By default a database is an in-memory image saved in IndexedDB: it takes its
+size in memory. Since `sqflite_common_ffi_web` 1.3.0, `databaseFactoryFfiWebOpfs`
+keeps each database on disk, in the origin private file system (OPFS), when the
+browser supports it:
+
+```dart
+if (kIsWeb) {
+  databaseFactory = await sqfliteFfiWebOpfsSupported()
+      ? databaseFactoryFfiWebOpfs
+      : databaseFactoryFfiWeb;
+}
+```
+
+* The two factories store different databases: decide once, never switch to
+  the IndexedDB factory after an error (the app would see an empty set of
+  databases). Existing IndexedDB databases are not moved.
+* A database can be open in one tab at a time: another tab gets a
+  `NoModificationAllowedError` until it is closed.
+* Chrome bug: leaving or reloading a page while a database is being written
+  can freeze the tab (rarely, the data stays intact).
+* Run the setup again: a `sqflite_sw.js` built before 1.3.0 does not support it.
+
+Details in [OPFS storage](https://github.com/tekartik/sqflite/blob/master/packages_web/sqflite_common_ffi_web/README.md#opfs-storage-opt-in).
+
 More information in [sqflite_common_ffi_web](https://pub.dev/packages/sqflite_common_ffi_web).

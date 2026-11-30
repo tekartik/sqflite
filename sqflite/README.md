@@ -150,7 +150,8 @@ Future<void> main() async {
 ```
 
 The rest of the code (`openDatabase`, queries) stays the same. On the web the
-path is only a name in the browser storage (IndexedDB).
+path is only a name in the browser storage (IndexedDB, or OPFS opt-in, see
+[web support](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/web_support.md)).
 
 ## Common pitfalls
 

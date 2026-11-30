@@ -1,4 +1,6 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+import 'dart:math';
 
 // ignore: implementation_imports
 import 'package:sqflite_common/src/path_utils.dart' show isInMemoryDatabasePath;
@@ -156,4 +158,54 @@ final class OpfsDatabasesFileSystem extends BaseVirtualFileSystem {
 
   @override
   void xSleep(Duration duration) {}
+}
+
+/// Whether [OpfsDatabasesFileSystem] can work where this runs: a dedicated
+/// worker (synchronous access handles exist only there) of a secure context
+/// (`navigator.storage`), where OPFS opens (private browsing may refuse it)
+/// and a synchronous access handle answers synchronously (its methods
+/// returned promises in older browsers).
+///
+/// Creates an empty file with a unique name at the root of OPFS, then
+/// removes it, so a database locked by another tab does not matter.
+Future<bool> sqfliteOpfsSupported() async {
+  if (!globalContext.has('FileSystemSyncAccessHandle')) {
+    return false;
+  }
+  final navigator = globalContext['navigator'] as JSObject?;
+  if (navigator == null || !navigator.has('storage')) {
+    return false;
+  }
+  final web.FileSystemDirectoryHandle root;
+  try {
+    root = await (navigator as web.WorkerNavigator).storage
+        .getDirectory()
+        .toDart;
+  } catch (_) {
+    return false;
+  }
+  final name =
+      '.sqflite-opfs-check-${DateTime.now().microsecondsSinceEpoch}-'
+      '${Random().nextInt(1 << 30)}';
+  try {
+    final file = await root
+        .getFileHandle(name, web.FileSystemGetFileOptions(create: true))
+        .toDart;
+    final handle = await file.createSyncAccessHandle().toDart;
+    try {
+      return (handle as JSObject)
+          .callMethod<JSAny?>('getSize'.toJS)
+          .typeofEquals('number');
+    } finally {
+      handle.close();
+    }
+  } catch (_) {
+    return false;
+  } finally {
+    try {
+      await root.removeEntry(name).toDart;
+    } catch (_) {
+      // Not created, or still held where close() is asynchronous.
+    }
+  }
 }

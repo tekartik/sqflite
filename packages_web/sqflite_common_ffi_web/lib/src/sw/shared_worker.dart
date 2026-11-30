@@ -154,6 +154,14 @@ Future<void> _handleMessageEvent(web.Event event) async {
               ).toDataMap().jsifyValueStrict(),
             );
             return;
+          } else if (method == methodOpfsSupported) {
+            // No sqlite3.wasm needed to answer.
+            port.postMessage(
+              FfiMethodResponse(
+                result: await sqfliteOpfsSupported(),
+              ).toDataMap().jsifyValueStrict(),
+            );
+            return;
           }
           // Fix data
           ffiMethodCall = FfiMethodCall(

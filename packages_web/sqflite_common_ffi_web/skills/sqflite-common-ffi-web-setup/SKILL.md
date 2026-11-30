@@ -116,7 +116,9 @@ Future<void> main() async {
   `SqfliteFfiWebOptions.indexedDbName`) holding every sqflite database of the
   origin. IndexedDB is per origin including the port: `localhost:8080` and
   `localhost:8081` are different stores, so always debug on the same port.
-  There is no OPFS backend.
+  OPFS storage (on disk instead of an in-memory image, one tab at a time per
+  database) is opt-in since 1.3.0: `databaseFactoryFfiWebOpfs` after
+  `await sqfliteFfiWebOpfsSupported()`, see `sqflite-common-ffi-web-options`.
 * `inMemoryDatabasePath` opens an in-memory SQLite database inside the
   worker (nothing stored). With the default `singleInstance: true` it is
   shared while open (a second open returns the same database);

@@ -1,5 +1,12 @@
-## 1.2.3-wip
+## 1.3.0-wip
 
+* OPFS storage (opt-in): `databaseFactoryFfiWebOpfs` (or `SqfliteFfiWebOptions(opfs: true)`)
+  stores each database in its own directory of the origin private file system instead of the
+  in-memory image saved in IndexedDB, so a database no longer takes its size in memory
+  (#1223, thanks to td-famedly). It runs in a dedicated worker (run
+  `dart run sqflite_common_ffi_web:setup` again), a database can be open in one tab at a time, and
+  it does not work with `noWebWorker: true`. `sqfliteFfiWebOpfsSupported()` tells whether the
+  browser supports it.
 * The message port of each request to the web worker is closed once it is answered: every reply
   stayed in memory (a long-running app grew by hundreds of MB, and the shared worker kept the
   previous page alive after a reload).

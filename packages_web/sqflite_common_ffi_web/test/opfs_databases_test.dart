@@ -188,6 +188,11 @@ void main() {
     );
   });
 
+  test('opfs is not supported outside a dedicated worker', () async {
+    // Synchronous access handles do not exist in the page.
+    expect(await sqfliteOpfsSupported(), isFalse);
+  });
+
   test('an in-memory database loads nothing', () async {
     await fs.load(':memory:');
 
