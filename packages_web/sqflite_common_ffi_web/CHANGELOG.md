@@ -1,4 +1,4 @@
-## 1.3.1-wip
+## 1.3.1
 
 * Hot restart with a transaction in progress: the web worker outlives the Dart code and kept the
   transaction, so the database never opened again until every tab was closed. The page that
