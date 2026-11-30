@@ -1,4 +1,4 @@
-## 1.3.0-wip
+## 1.3.0
 
 * OPFS storage (opt-in): `databaseFactoryFfiWebOpfs` (or `SqfliteFfiWebOptions(opfs: true)`)
   stores each database in its own directory of the origin private file system instead of the
@@ -10,6 +10,8 @@
 * The message port of each request to the web worker is closed once it is answered: every reply
   stayed in memory (a long-running app grew by hundreds of MB, and the shared worker kept the
   previous page alive after a reload).
+* `setup` downloads `sqlite3.wasm` from the sqlite3 3.9.1 release (3.6.0 before): run it again
+  (with `--force`) to get it.
 
 ## 1.2.2
 
