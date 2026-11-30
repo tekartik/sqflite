@@ -12,6 +12,7 @@ class SqfliteFfiWebOptions {
     this.indexedDbName,
     this.sharedWorkerUri,
     @visibleForTesting this.forceAsBasicWorker,
+    this.opfs,
   });
 
   /// True to keep the databases in memory only (nothing persisted,
@@ -36,9 +37,17 @@ class SqfliteFfiWebOptions {
   /// Shared worker don't work on Android mobile web yet.
   final bool? forceAsBasicWorker;
 
+  /// True to keep each database in the origin private file system (OPFS)
+  /// instead of IndexedDB: on disk, where IndexedDB keeps the whole file in
+  /// memory ([indexedDbName] is ignored).
+  ///
+  /// It runs in a basic worker instead of the shared one, and only one tab at
+  /// a time can open a database.
+  final bool? opfs;
+
   @override
   String toString() {
-    return 'SqfliteFfiWebOptions(inMemory: $inMemory, sqlite3WasmUri: $sqlite3WasmUri, indexedDbName: $indexedDbName, sharedWorkerUri: $sharedWorkerUri, forceAsBasicWorker: $forceAsBasicWorker)';
+    return 'SqfliteFfiWebOptions(inMemory: $inMemory, sqlite3WasmUri: $sqlite3WasmUri, indexedDbName: $indexedDbName, sharedWorkerUri: $sharedWorkerUri, forceAsBasicWorker: $forceAsBasicWorker, opfs: $opfs)';
   }
 }
 
@@ -52,6 +61,7 @@ extension SqfliteFfiWebOptionsExt on SqfliteFfiWebOptions {
       'indexedDbName': indexedDbName,
       'sharedWorkerUri': sharedWorkerUri?.toString(),
       'forceAsBasicWorker': forceAsBasicWorker,
+      'opfs': opfs,
     };
   }
 }
@@ -63,6 +73,7 @@ SqfliteFfiWebOptions sqfliteFfiWebOptionsFromMap(Map map) {
   var sharedWorkerUri = map['sharedWorkerUri'] as String?;
   var forceAsBasicWorker = map['forceAsBasicWorker'] as bool?;
   var inMemory = map['inMemory'] as bool?;
+  var opfs = map['opfs'] as bool?;
   return SqfliteFfiWebOptions(
     inMemory: inMemory,
     sqlite3WasmUri: sqlite3WasmUri != null ? Uri.parse(sqlite3WasmUri) : null,
@@ -71,6 +82,7 @@ SqfliteFfiWebOptions sqfliteFfiWebOptionsFromMap(Map map) {
         ? Uri.parse(sharedWorkerUri)
         : null,
     forceAsBasicWorker: forceAsBasicWorker,
+    opfs: opfs,
   );
 }
 

@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:sqflite_common_ffi_web/src/constant.dart';
@@ -8,6 +9,7 @@ import 'package:sqflite_common_ffi_web/src/sw/constants.dart';
 import 'package:sqlite3/wasm.dart';
 import 'package:web/web.dart' as web;
 
+import 'opfs_databases.dart';
 import 'worker_message_utils.dart';
 
 bool get _debug => sqliteFfiWebDebugWebWorker;
@@ -22,6 +24,12 @@ Future<SqfliteFfiWebContext> sqfliteFfiWebLoadSqlite3FileSystem(
   if (options.inMemory ?? false) {
     // Nothing persisted, indexedDbName is ignored.
     return SqfliteFfiWebContextImpl(options: options, fs: InMemoryFileSystem());
+  }
+  if (options.opfs ?? false) {
+    return SqfliteFfiWebContextImpl(
+      options: options,
+      fs: OpfsDatabasesFileSystem(),
+    );
   }
   var indexedDbName = options.indexedDbName ?? 'sqflite_databases';
   final fs = await IndexedDbFileSystem.open(dbName: indexedDbName);
@@ -57,6 +65,8 @@ Future<SqfliteFfiWebContext> sqfliteFfiWebLoadSqlite3Wasm(
   );
 }
 
+String _opfsWorkerKey(Uri uri) => 'sqflite_opfs_worker:$uri';
+
 /// Start web worker (from client)
 Future<SqfliteFfiWebContext> sqfliteFfiWebStartSharedWorker(
   SqfliteFfiWebOptions options,
@@ -67,7 +77,8 @@ Future<SqfliteFfiWebContext> sqfliteFfiWebStartSharedWorker(
     web.SharedWorker? sharedWorker;
     web.Worker? worker;
     try {
-      if (!(options.forceAsBasicWorker ?? false)) {
+      // OPFS sync access handles exist only in dedicated workers.
+      if (!(options.forceAsBasicWorker ?? false) && !(options.opfs ?? false)) {
         if (_debug) {
           _log(
             '$_swc registering shared worker $sharedWorkerUri (name: $name)',
@@ -87,7 +98,12 @@ Future<SqfliteFfiWebContext> sqfliteFfiWebStartSharedWorker(
       if (_debug) {
         _log('$_swc registering worker $sharedWorkerUri');
       }
-      worker = web.Worker(sharedWorkerUri.toString().toJS);
+      // A hot restart runs main again while the previous worker still holds
+      // the OPFS files: reuse it, as a shared worker would be.
+      worker = (options.opfs ?? false)
+          ? globalContext[_opfsWorkerKey(sharedWorkerUri)] as web.Worker?
+          : null;
+      worker ??= web.Worker(sharedWorkerUri.toString().toJS);
     }
 
     var context = SqfliteFfiWebContextImpl(
@@ -101,7 +117,8 @@ Future<SqfliteFfiWebContext> sqfliteFfiWebStartSharedWorker(
         options.sqlite3WasmUri != null ||
         options.sharedWorkerUri != null ||
         options.forceAsBasicWorker != null ||
-        options.inMemory != null) {
+        options.inMemory != null ||
+        options.opfs != null) {
       if (_debug) {
         _log('$_swc setting options ${options.toMap()}');
       }
@@ -110,6 +127,21 @@ Future<SqfliteFfiWebContext> sqfliteFfiWebStartSharedWorker(
         options.toMap(),
       );
       await ffiMethodCallSendToWebWorker(optionsMethodCall, context);
+    }
+    if (options.opfs ?? false) {
+      final workerOptions = await ffiMethodCallSendToWebWorker(
+        const FfiMethodCall(methodGetWebOptions),
+        context,
+      );
+      // A worker built before the option drops it and keeps using IndexedDB.
+      if ((workerOptions as Map?)?['opfs'] != true) {
+        worker?.terminate();
+        throw StateError(
+          '$sharedWorkerUri does not support opfs, run '
+          '`dart run sqflite_common_ffi_web:setup` again',
+        );
+      }
+      globalContext[_opfsWorkerKey(sharedWorkerUri)] = worker;
     }
     return context;
   } catch (e, st) {

@@ -1,6 +1,15 @@
 import 'dart:async';
 import 'dart:js_interop';
 
+// ignore: implementation_imports
+import 'package:sqflite_common/src/constant.dart'
+    show
+        methodCloseDatabase,
+        methodDatabaseExists,
+        methodDeleteDatabase,
+        methodOpenDatabase,
+        methodReadDatabaseBytes,
+        methodWriteDatabaseBytes;
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:sqflite_common_ffi_web/src/constant.dart' show sqlite3WasmFile;
 import 'package:sqflite_common_ffi_web/src/import.dart';
@@ -8,6 +17,9 @@ import 'package:sqflite_common_ffi_web/src/sqflite_ffi_impl_web.dart'; // ignore
 import 'package:sqflite_common_ffi_web/src/utils.dart';
 import 'package:sqflite_common_ffi_web/src/web/js_utils.dart';
 import 'package:sqflite_common_ffi_web/src/web/load_sqlite.dart';
+import 'package:sqflite_common_ffi_web/src/web/load_sqlite_web.dart'
+    show SqfliteFfiWebContextExt;
+import 'package:sqflite_common_ffi_web/src/web/opfs_databases.dart';
 import 'package:web/web.dart' as web;
 
 import 'constants.dart';
@@ -44,6 +56,37 @@ Future<SqfliteFfiWebContext> _swContextReady() {
       );
     }
   }();
+}
+
+const _opfsMethods = {
+  methodOpenDatabase,
+  methodDeleteDatabase,
+  methodDatabaseExists,
+  methodReadDatabaseBytes,
+  methodWriteDatabaseBytes,
+};
+
+Future<Object?> _handle(
+  SqfliteFfiWebContext context,
+  FfiMethodCall call,
+) async {
+  final fs = context.fs;
+  if (fs is! OpfsDatabasesFileSystem) return call.handleImpl();
+  final args = call.arguments;
+  final arguments = args is Map ? args : null;
+  final method = call.method;
+  final path = switch (method) {
+    methodCloseDatabase => ffiDbs[arguments?['id']]?.path,
+    _ when _opfsMethods.contains(method) => arguments?['path'],
+    _ => null,
+  };
+  if (path is! String) return call.handleImpl();
+  if (method == methodDatabaseExists && !await fs.exists(path)) return false;
+  return fs.use(path, () async {
+    final result = await call.handleImpl();
+    if (method == methodDeleteDatabase) await fs.delete(path);
+    return result;
+  }, isOpen: () => ffiDbs.values.any((db) => db.path == path));
 }
 
 /// Sometimes needed when debugging to ensure we are testing the new version
@@ -129,8 +172,8 @@ Future<void> _handleMessageEvent(web.Event event) async {
           try {
             // Init context on first call, an error is sent back as the
             // response of this call.
-            await _swContextReady();
-            var result = await ffiMethodCall.handleImpl();
+            final context = await _swContextReady();
+            var result = await _handle(context, ffiMethodCall);
             result = dataToEncodable(result);
             postResponse(FfiMethodResponse(result: result));
           } catch (e, st) {

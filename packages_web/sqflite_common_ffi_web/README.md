@@ -165,6 +165,32 @@ file name (`sharedWorkerUri`).
 When shared workers are not supported (Android Chrome), a basic web worker is
 used. In this case it is not cross-tab safe.
 
+### OPFS storage (opt-in)
+
+By default the databases live in an in-memory image persisted in IndexedDB, so
+a database takes its size in memory, and more while the image grows. With
+`SqfliteFfiWebOptions(opfs: true)` each database is stored in its own directory
+of the origin private file system (OPFS) instead, and stays on disk:
+
+```dart
+final databaseFactoryOpfs = createDatabaseFactoryFfiWeb(
+  options: SqfliteFfiWebOptions(opfs: true),
+);
+```
+
+- The databases are handled by a basic worker, shared by the page's factories
+  and kept across hot restarts: OPFS synchronous access handles only exist in
+  dedicated workers. It does not work with `noWebWorker: true`.
+- A database is locked by the worker that opened it until it is closed or
+  deleted, or the worker goes away with its page: opening it from another tab
+  meanwhile fails with `NoModificationAllowedError`. Deleting it removes its
+  directory.
+- Only databases opened through the factory are stored: attaching any other
+  database with `ATTACH DATABASE` fails.
+- `indexedDbName` is ignored, and the databases of the IndexedDB store are not
+  moved: export them with `readDatabaseBytes()` and import them with
+  `writeDatabaseBytes()` if needed.
+
 ### No file access
 
 Use `databaseFactory.writeDatabaseBytes()` / `readDatabaseBytes()` to import or
