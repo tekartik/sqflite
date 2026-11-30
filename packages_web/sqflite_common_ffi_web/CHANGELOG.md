@@ -1,3 +1,11 @@
+## 1.3.1-wip
+
+* Hot restart with a transaction in progress: the web worker outlives the Dart code and kept the
+  transaction, so the database never opened again until every tab was closed. The page that
+  started the transaction now rolls it back when it opens the database again after a hot restart
+  (`rollbackActiveTransactionOnOpen`, on in debug, as with the sqflite plugin); another tab still
+  waits for the transaction. Run `dart run sqflite_common_ffi_web:setup` again.
+
 ## 1.3.0
 
 * OPFS storage (opt-in): `databaseFactoryFfiWebOpfs` (or `SqfliteFfiWebOptions(opfs: true)`)

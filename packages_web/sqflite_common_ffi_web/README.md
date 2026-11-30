@@ -166,6 +166,18 @@ file name (`sharedWorkerUri`).
 When shared workers are not supported (Android Chrome), a basic web worker is
 used. In this case it is not cross-tab safe.
 
+### Hot restart
+
+The worker (shared, or the OPFS one) outlives a hot restart, with the open
+databases and a transaction left in progress. Since 1.3.1, when the page
+opens such a database again after a hot restart, the transaction its previous
+run left is rolled back, as the sqflite plugin does
+(`OpenDatabaseOptions(rollbackActiveTransactionOnOpen: ...)`, true by default
+in debug). Before, the database never opened again until every tab of the
+site was closed. Another tab, or another factory of the page, never rolls it
+back: its calls wait for the end of the transaction. The worker must be the
+one of 1.3.1 or later (run the setup again).
+
 ### OPFS storage (opt-in)
 
 New in 1.3.0. By default the databases live in an in-memory image persisted in

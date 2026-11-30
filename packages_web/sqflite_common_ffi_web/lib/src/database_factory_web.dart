@@ -1,4 +1,6 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+import 'dart:math';
 
 import 'package:sqflite_common/sqlite_api.dart';
 // ignore: implementation_imports
@@ -135,6 +137,33 @@ DatabaseFactory createDatabaseFactoryFfiWeb({
   });
 }
 
+const _pageIdGlobalKey = 'sqfliteFfiWebPageId';
+
+String _newId() =>
+    '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
+
+/// The id of this page, kept on `globalThis`: the same after a hot restart
+/// (`main` runs again in the same page), another one in each tab. Sent with
+/// every call to the worker with [sqfliteFfiWebRunId]: the worker then rolls
+/// back a transaction left by a hot restart of this page only (see
+/// `SqfliteWebTransactionPages`).
+String get sqfliteFfiWebPageId {
+  var id = (globalContext[_pageIdGlobalKey] as JSString?)?.toDart;
+  if (id == null) {
+    id = _newId();
+    globalContext[_pageIdGlobalKey] = id.toJS;
+  }
+  return id;
+}
+
+/// Tests set it to act as another tab.
+set sqfliteFfiWebPageId(String id) => globalContext[_pageIdGlobalKey] = id.toJS;
+
+/// The id of this run of the Dart code: a hot restart resets the Dart
+/// state, so the next run gets another one in the same page. Tests change
+/// it to simulate a hot restart.
+String sqfliteFfiWebRunId = _newId();
+
 // Debug database factory web
 bool get _debug => sqliteFfiWebDebugWebWorker;
 var _log = print;
@@ -149,7 +178,11 @@ Future<dynamic> ffiMethodCallSendToWebWorker(
       // ignore: avoid_print
       _log('main_send: $methodCall');
     }
-    var map = dataToEncodable(methodCall.toDataMap())!;
+    var map = dataToEncodable({
+      ...methodCall.toDataMap(),
+      ffiWebPageIdKey: sqfliteFfiWebPageId,
+      ffiWebRunIdKey: sqfliteFfiWebRunId,
+    })!;
     var response = await context.sendRawMessage(map);
     if (_debug) {
       _log('main_recv: $response');

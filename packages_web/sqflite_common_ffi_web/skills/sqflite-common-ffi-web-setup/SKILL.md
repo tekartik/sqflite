@@ -132,6 +132,12 @@ Future<void> main() async {
 
 ### Limitations
 
+* Hot restart: the worker outlives it, with the open databases and a
+  transaction in progress. Since 1.3.1 the page rolls back the transaction of
+  its previous run when it opens the database again (debug default,
+  `rollbackActiveTransactionOnOpen`); before, `openDatabase` never completed
+  until every tab was closed. A `sqflite_sw.js` built before 1.3.1 keeps the
+  old behavior: run the setup again.
 * Experimental: slower than native, larger message overhead (each call goes
   through `postMessage`), not fully tested.
 * dart2wasm (`flutter build web --wasm`) is supported since 1.2.0 with

@@ -8,6 +8,8 @@ import 'package:sqflite_common_test/all_test.dart' as all;
 import 'package:sqflite_common_test/sqflite_test.dart';
 import 'package:test/test.dart';
 
+import 'hot_restart_tests.dart';
+
 /// `databaseFactoryFfiWebOpfs` with the worker file of the tests.
 var _options = SqfliteFfiWebOptions(
   opfs: true,
@@ -72,5 +74,6 @@ Future<void> main() async {
     expect(await _factory.databaseExists(path), isFalse);
   });
 
+  hotRestartTests(_options, 'hot_restart_opfs.db');
   all.run(ffiTestContext);
 }

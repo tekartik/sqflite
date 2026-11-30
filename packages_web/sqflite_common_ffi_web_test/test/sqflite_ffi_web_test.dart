@@ -8,9 +8,12 @@ import 'package:sqflite_common_test/all_test.dart' as all;
 import 'package:sqflite_common_test/sqflite_test.dart';
 import 'package:test/test.dart';
 
-var _factory = createDatabaseFactoryFfiWeb(
-  options: SqfliteFfiWebOptions(sharedWorkerUri: Uri.parse('sqflite_sw_v1.js')),
+import 'hot_restart_tests.dart';
+
+var _options = SqfliteFfiWebOptions(
+  sharedWorkerUri: Uri.parse('sqflite_sw_v1.js'),
 );
+var _factory = createDatabaseFactoryFfiWeb(options: _options);
 
 class SqfliteFfiWebTestContext extends SqfliteLocalTestContext {
   SqfliteFfiWebTestContext() : super(databaseFactory: _factory);
@@ -30,6 +33,7 @@ Future<void> main() async {
       expect(options.forceAsBasicWorker, isNull);
       expect(options.sharedWorkerUri, Uri.parse('sqflite_sw_v1.js'));
     });
+    hotRestartTests(_options, 'hot_restart_web.db');
     all.run(ffiTestContext);
   } catch (e) {
     print('Please run setup_web_tests first');

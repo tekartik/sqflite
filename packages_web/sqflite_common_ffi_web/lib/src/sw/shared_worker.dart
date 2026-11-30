@@ -23,6 +23,7 @@ import 'package:sqflite_common_ffi_web/src/web/opfs_databases.dart';
 import 'package:web/web.dart' as web;
 
 import 'constants.dart';
+import 'transaction_pages.dart';
 
 bool get _debug => sqliteFfiWebDebugWebWorker; // devWarning(true); // false
 /// Shared worker globals
@@ -66,7 +67,38 @@ const _opfsMethods = {
   methodWriteDatabaseBytes,
 };
 
+/// The caller that started the transaction of each database: a page
+/// reopening its database after a hot restart rolls it back.
+final _transactionPages = SqfliteWebTransactionPages();
+
+/// Handles [call] sent by [caller] (null from a client before 1.3.1, then
+/// no transaction is recovered).
 Future<Object?> _handle(
+  SqfliteFfiWebContext context,
+  FfiMethodCall call,
+  SqfliteWebCaller? caller,
+) async {
+  final result = await _handleCall(context, call);
+  if (caller == null) return result;
+  return _transactionPages.onResult(
+    call.method,
+    call.arguments,
+    caller,
+    result,
+  );
+}
+
+/// The caller named in the call message [data], null without its ids.
+SqfliteWebCaller? _callerOf(Map data) {
+  final pageId = data[ffiWebPageIdKey];
+  final runId = data[ffiWebRunIdKey];
+  if (pageId is String && runId is String) {
+    return (pageId: pageId, runId: runId);
+  }
+  return null;
+}
+
+Future<Object?> _handleCall(
   SqfliteFfiWebContext context,
   FfiMethodCall call,
 ) async {
@@ -181,7 +213,11 @@ Future<void> _handleMessageEvent(web.Event event) async {
             // Init context on first call, an error is sent back as the
             // response of this call.
             final context = await _swContextReady();
-            var result = await _handle(context, ffiMethodCall);
+            var result = await _handle(
+              context,
+              ffiMethodCall,
+              _callerOf(rawData),
+            );
             result = dataToEncodable(result);
             postResponse(FfiMethodResponse(result: result));
           } catch (e, st) {
