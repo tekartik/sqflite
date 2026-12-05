@@ -39,7 +39,9 @@ class SqfliteFfiHandlerWeb extends SqfliteFfiHandler
     var path = argumentsMap['path'] as String;
     var readOnly = (argumentsMap['readOnly'] as bool?) ?? false;
     var mode = readOnly ? OpenMode.readOnly : OpenMode.readWriteCreate;
-    var db = _sqlite3!.open(path, mode: mode);
+    // As sqflite_common_ffi on io: a `file:` path is a uri, so that its
+    // parameters apply (e.g. `vfs`).
+    var db = _sqlite3!.open(path, mode: mode, uri: path.startsWith('file:'));
     return db;
   }
 
