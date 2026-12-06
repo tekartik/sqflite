@@ -30,3 +30,4 @@ export 'src/web/load_sqlite.dart'
         SqfliteFfiWebOptionsExt,
         sqfliteFfiWebLoadSqlite3Wasm,
         sqfliteFfiWebStartSharedWorker;
+export 'src/web_path.dart' show sqfliteFfiWebEncryptedDatabasePath;

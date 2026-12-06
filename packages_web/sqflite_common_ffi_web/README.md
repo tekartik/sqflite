@@ -113,6 +113,7 @@ dart run sqflite_common_ffi_web:setup --help
   ([releases](https://github.com/simolus3/sqlite3.dart/releases)), for example
   the one matching a newer `sqlite3` package. By default the setup downloads
   the release known to work with this version.
+- `--sqlite3mc`: fetch `sqlite3mc.wasm` too, for [encryption](#encryption).
 - `--dir <dir>` (default `web`), `--no-sqlite3-wasm`, `--verbose`, and the
   project path as argument.
 
@@ -137,29 +138,58 @@ The same from Dart (io only): `setupSqfliteWebBinaries()` from
 
 ## Encryption
 
-`sqlite3mc.wasm` (SQLite3 Multiple Ciphers, from the
-[sqlite3 releases](https://github.com/simolus3/sqlite3.dart/releases)) can
-encrypt the databases. It encrypts only on its wrapper of the file system,
-named `multipleciphers-<vfs>`: open the database with a `file:` uri naming it,
-and set the key before any other statement.
+`sqlite3mc.wasm` (SQLite3 Multiple Ciphers, from the same
+[sqlite3 release](https://github.com/simolus3/sqlite3.dart/releases) as
+`sqlite3.wasm`) encrypts the databases. The setup fetches it next to
+`sqlite3.wasm`:
+
+```bash
+dart run sqflite_common_ffi_web:setup --sqlite3mc
+```
+
+Once there, each later setup fetches it again, so that it matches the worker.
+
+Load it instead of `sqlite3.wasm` and open the database on the cipher wrapper
+of the file system, `multipleciphers-<vfs>`, named in a `file:` uri that
+`sqfliteFfiWebEncryptedDatabasePath` builds for the storage of the options.
+Set the key in `onConfigure`, before any other statement:
 
 ```dart
-var factory = createDatabaseFactoryFfiWeb(
-  options: SqfliteFfiWebOptions(sqlite3WasmUri: Uri.parse('sqlite3mc.wasm')),
-);
+var options = SqfliteFfiWebOptions(sqlite3WasmUri: Uri.parse('sqlite3mc.wasm'));
+var factory = createDatabaseFactoryFfiWeb(options: options);
 var db = await factory.openDatabase(
-  'file:my.db?vfs=multipleciphers-indexeddb',
+  // file:my.db?vfs=multipleciphers-indexeddb
+  sqfliteFfiWebEncryptedDatabasePath('my.db', options: options),
   options: OpenDatabaseOptions(
-    onConfigure: (db) => db.execute("PRAGMA key = 'my key'"),
+    onConfigure: (db) => db.execute("PRAGMA key = 'my password'"),
   ),
 );
 ```
 
+| Storage | `vfs` parameter |
+| --- | --- |
+| IndexedDB (default, `noWebWorker: true` too) | `multipleciphers-indexeddb` |
+| OPFS (`databaseFactoryFfiWebOpfs`, `opfs: true`) | `multipleciphers-sqflite-opfs` |
+| Memory (`inMemory: true`) | `multipleciphers-dart-memory` |
+
 - Without the `vfs` parameter the database is opened on the plain file system
   and `PRAGMA key` fails with `Encryption is not supported by the VFS`.
-- `deleteDatabase` and `databaseExists` take the file name (`my.db`), not the
-  uri.
+- With `sqlite3.wasm` instead, the `vfs` parameter fails with `no such vfs`,
+  but a `PRAGMA key` alone is ignored and the database is stored in clear:
+  always name the `vfs`.
+- A wrong or missing password fails the open with `file is not a database`.
+- The password is an SQL string: double its quotes (`it''s`).
+- `PRAGMA rekey = 'new password'` on the open database changes its
+  password, `PRAGMA rekey = ''` removes it (the file is plain again), and
+  on a plain database opened on the cipher `vfs` without a password, it
+  encrypts it.
+- `deleteDatabase`, `databaseExists`, `readDatabaseBytes` and
+  `writeDatabaseBytes` take the file name (`my.db`) or the uri.
+- A shared worker keeps the `sqlite3WasmUri` of its first use (see
+  [One configuration per page or per worker](#one-configuration-per-page-or-per-worker)).
 - Encryption on the web is experimental in `package:sqlite3`.
+- Example page and tests (both wasm files):
+  [sqflite_common_ffi_web_sqlite3mc_test](https://github.com/tekartik/sqflite/tree/master/packages_web/sqflite_common_ffi_web_sqlite3mc_test).
 
 ## Limitations
 

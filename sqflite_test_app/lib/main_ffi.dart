@@ -14,15 +14,28 @@ Future<void> main() async {
 }
 
 /// Run using ffi (io or web)
-Future<void> mainFfi({bool? noWorker, bool? webBasicWorker}) async {
-  await initFfi(noWorker: noWorker, webBasicWorker: webBasicWorker);
+Future<void> mainFfi({
+  bool? noWorker,
+  bool? webBasicWorker,
+  SqfliteFfiWebOptions? webOptions,
+}) async {
+  await initFfi(
+    noWorker: noWorker,
+    webBasicWorker: webBasicWorker,
+    webOptions: webOptions,
+  );
   await runFfi();
 }
 
 /// Init Ffi for io or web
 ///
 /// if [noWorker] is true, no isolate is used on io and no web worker is used on the web.
-Future<void> initFfi({bool? noWorker, bool? webBasicWorker}) async {
+/// On the web, [webOptions] (another wasm, OPFS...) creates the factory.
+Future<void> initFfi({
+  bool? noWorker,
+  bool? webBasicWorker,
+  SqfliteFfiWebOptions? webOptions,
+}) async {
   noWorker ??= false;
   // getDatabasesPath implementation is lame, use the default one
   // but we could also use path_provider
@@ -32,7 +45,12 @@ Future<void> initFfi({bool? noWorker, bool? webBasicWorker}) async {
   // Save original for iOS & Android
 
   if (kIsWeb) {
-    if (noWorker) {
+    if (webOptions != null) {
+      databaseFactoryOrNull = createDatabaseFactoryFfiWeb(
+        options: webOptions,
+        noWebWorker: noWorker,
+      );
+    } else if (noWorker) {
       databaseFactoryOrNull = databaseFactoryFfiWebNoWebWorker;
     } else {
       webBasicWorker ??= false;

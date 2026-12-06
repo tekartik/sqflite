@@ -57,19 +57,28 @@ Future<void> main() async {
   Options: `--force` (`-f`) rebuild, `--dir <dir>` output directory
   (default `web`), `--verbose`, `--no-sqlite3-wasm` (skip the wasm
   download), `--sqlite3-wasm-url <url>` (the `sqlite3.wasm` to download,
-  ignored up to 1.2.0+1), and an optional project path argument. Commit the
+  ignored up to 1.2.0+1), `--sqlite3mc` (also fetch `sqlite3mc.wasm` for
+  encrypted databases, since 1.3.2; once there, each later setup fetches it
+  again), and an optional project path argument. Commit the
   two files or add them to `.gitignore` and run setup in CI; either way they
   must be present in the deployed site root.
 * The same setup is callable from Dart: `setupSqfliteWebBinaries(options:
   SqfliteWebSetupOptions(...))` from `package:sqflite_common_ffi_web/setup.dart`
   (`path`, `dir`, `force`, `verbose`, `sqlite3WasmUri`, `noSqlite3Wasm`,
-  `sqlite3WasmFilename`, `sqfliteWebWorkerFilename`). io only.
+  `sqlite3WasmFilename`, `sqfliteWebWorkerFilename`, `sqlite3mc`,
+  `sqlite3mcWasmUri`). io only.
+* Encryption: `setup --sqlite3mc`, then
+  `SqfliteFfiWebOptions(sqlite3WasmUri: Uri.parse('sqlite3mc.wasm'))` and the path
+  of `sqfliteFfiWebEncryptedDatabasePath('my.db', options: options)` with `PRAGMA key` in
+  `onConfigure` (details: `sqflite-common-ffi-web-options`, the README
+  Encryption section).
 * Import `package:sqflite_common_ffi_web/sqflite_ffi_web.dart`. It exports
   only the web factories and options (`databaseFactoryFfiWeb`,
   `databaseFactoryFfiWebNoWebWorker`, `databaseFactoryFfiWebBasicWebWorker`,
   `createDatabaseFactoryFfiWeb`, `SqfliteFfiWebOptions`,
   `SqfliteFfiWebContext`, `sqfliteFfiWebLoadSqlite3Wasm`,
-  `sqfliteFfiWebStartSharedWorker`, `sqliteFfiWebDebugWebWorker`). The
+  `sqfliteFfiWebStartSharedWorker`, `sqliteFfiWebDebugWebWorker`,
+  `sqfliteFfiWebEncryptedDatabasePath`). The
   `Database` / `DatabaseFactory` types come from
   `package:sqflite_common/sqlite_api.dart` (Dart web),
   `package:sqflite_common_ffi/sqflite_ffi.dart` or `package:sqflite/sqflite.dart`

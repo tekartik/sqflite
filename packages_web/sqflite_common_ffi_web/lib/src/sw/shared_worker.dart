@@ -118,7 +118,7 @@ Future<Object?> _handleCall(
     final result = await call.handleImpl();
     if (method == methodDeleteDatabase) await fs.delete(path);
     return result;
-  }, isOpen: () => ffiDbs.values.any((db) => db.path == path));
+  }, openPaths: () => ffiDbs.values.map((db) => db.path).nonNulls);
 }
 
 /// Sometimes needed when debugging to ensure we are testing the new version

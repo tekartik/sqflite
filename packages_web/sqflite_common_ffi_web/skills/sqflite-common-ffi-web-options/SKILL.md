@@ -3,7 +3,8 @@ name: sqflite-common-ffi-web-options
 description: >-
   Use when customizing or debugging sqflite on the web with
   package:sqflite_common_ffi_web beyond the default factory:
-  createDatabaseFactoryFfiWeb, SqfliteFfiWebOptions (sqlite3WasmUri,
+  createDatabaseFactoryFfiWeb, SqfliteFfiWebOptions (sqlite3WasmUri and
+  encryption with sqlite3mc.wasm,
   sharedWorkerUri, indexedDbName, inMemory, opfs, forceAsBasicWorker), OPFS
   storage (databaseFactoryFfiWebOpfs, sqfliteFfiWebOpfsSupported), serving
   sqlite3.wasm and sqflite_sw.js from another location or name, the
@@ -67,6 +68,19 @@ final databaseFactoryCustomWeb = createDatabaseFactoryFfiWeb(
 * `sqlite3WasmUri` (default `sqlite3.wasm` relative to the page in
   no-worker mode, and relative to the worker script otherwise). Use an
   absolute path (`/sqlite3.wasm`) when the app is served from nested routes.
+  `Uri.parse('sqlite3mc.wasm')` (fetched by `setup --sqlite3mc`) encrypts:
+  open `sqfliteFfiWebEncryptedDatabasePath('my.db', options: options)`
+  (`file:my.db?vfs=multipleciphers-indexeddb`, `multipleciphers-sqflite-opfs`
+  with `opfs: true`) and run
+  `PRAGMA key = '...'` in `onConfigure`. Without the `vfs` parameter
+  `PRAGMA key` fails (`Encryption is not supported by the VFS`); with
+  `sqlite3.wasm` the `vfs` fails (`no such vfs`) but a `PRAGMA key` alone is
+  ignored and the database is stored in clear. A wrong password fails the
+  open (`file is not a database`); double the quotes of the password
+  (an SQL string). `PRAGMA rekey = '...'` changes the password of the
+  open database (`''` removes it, and it encrypts a plain one opened on
+  the cipher `vfs`). The helpers (`deleteDatabase`,
+  `databaseExists`, `read/writeDatabaseBytes`) take the name or the uri.
 * `sharedWorkerUri` (default `sqflite_sw.js`): the worker script produced by
   setup. Rename or version it (`sqflite_sw_v2.js`) to force browsers to
   reload the worker after a package upgrade; the setup output name can be

@@ -147,16 +147,38 @@ void main() {
 
   test('a database is released after its last call, unless open', () async {
     final first = Completer<void>();
-    final running = fs.use('/a.db', () => first.future, isOpen: () => false);
-    await fs.use('/a.db', () async => write('/a.db', [1]), isOpen: () => false);
+    final running = fs.use('/a.db', () => first.future, openPaths: () => []);
+    await fs.use('/a.db', () async => write('/a.db', [1]), openPaths: () => []);
     expect(fs.xAccess('/a.db', 0), 1);
 
     first.complete();
     await running;
     expect(fs.xAccess('/a.db', 0), 0);
 
-    await fs.use('/a.db', () async => write('/a.db', [1]), isOpen: () => true);
+    await fs.use(
+      '/a.db',
+      () async => write('/a.db', [1]),
+      openPaths: () => ['/a.db'],
+    );
     expect(fs.xAccess('/a.db', 0), 1);
+  });
+
+  test('a database open by another name of its file stays loaded', () async {
+    // Open as `file:a.db?vfs=...`, checked as `a.db`: releasing the files
+    // would break the open connection.
+    await fs.use(
+      'a.db',
+      () async => write('/a.db', [1]),
+      openPaths: () => ['file:a.db?vfs=sqflite-opfs'],
+    );
+    expect(fs.xAccess('/a.db', 0), 1);
+
+    await fs.use(
+      'file:a.db',
+      () async {},
+      openPaths: () => ['/b.db', ':memory:'],
+    );
+    expect(fs.xAccess('/a.db', 0), 0);
   });
 
   test('checking and deleting a database use its OPFS directory', () async {

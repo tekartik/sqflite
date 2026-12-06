@@ -4,6 +4,8 @@ import 'dart:math';
 
 // ignore: implementation_imports
 import 'package:sqflite_common/src/path_utils.dart' show isInMemoryDatabasePath;
+import 'package:sqflite_common_ffi_web/src/constant.dart'
+    show sqfliteWebOpfsVfsName;
 import 'package:sqflite_common_ffi_web/src/web_path.dart';
 import 'package:sqlite3/wasm.dart';
 import 'package:web/web.dart' as web;
@@ -22,7 +24,7 @@ final class OpfsDatabasesFileSystem extends BaseVirtualFileSystem {
        _deleteDirectory =
            deleteDirectory ?? SimpleOpfsFileSystem.deleteFromStorage,
        _directoryExists = directoryExists ?? _opfsExists,
-       super(name: 'sqflite-opfs');
+       super(name: sqfliteWebOpfsVfsName);
 
   /// The OPFS directory holding one directory per database.
   final String root;
@@ -63,11 +65,13 @@ final class OpfsDatabasesFileSystem extends BaseVirtualFileSystem {
   Future<bool> exists(String path) => _directoryExists(_directory(path));
 
   /// Runs [body] with the database loaded. When the last call on it ends, its
-  /// files are released unless [isOpen], so another tab can load it.
+  /// files are released, so another tab can load it, unless one of
+  /// [openPaths] (the paths of the open databases) names the same file:
+  /// `a.db` and `file:a.db?vfs=x` are the same database.
   Future<T> use<T>(
     String path,
     Future<T> Function() body, {
-    required bool Function() isOpen,
+    required Iterable<String> Function() openPaths,
   }) async {
     final key = sqfliteFfiWebFileName(path);
     _calls[key] = (_calls[key] ?? 0) + 1;
@@ -80,7 +84,9 @@ final class OpfsDatabasesFileSystem extends BaseVirtualFileSystem {
         _calls[key] = calls;
       } else {
         _calls.remove(key);
-        if (!isOpen()) release(path);
+        if (!openPaths().any((open) => sqfliteFfiWebFileName(open) == key)) {
+          release(path);
+        }
       }
     }
   }

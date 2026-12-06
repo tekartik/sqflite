@@ -1,8 +1,8 @@
 import 'package:process_run/shell_run.dart';
 
-// Example
-// dart run tool/flutter_run.dart -d emulator-5554
-// dart run tool/flutter_run.dart -d emulator-5556
+/// Runs the app in Chrome (debug).
+///
+/// dart run tool/flutter_run_chrome.dart
 Future<void> main(List<String> arguments) async {
   final shell = Shell();
 

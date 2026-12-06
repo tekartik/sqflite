@@ -40,6 +40,22 @@ flutter run -d chrome
 After upgrading `sqflite_common_ffi_web` or `sqflite_common_ffi`, run the
 setup again with `--force`.
 
+Encryption (`sqlite3mc.wasm`, fetched by `dart run tool/setup_web.dart` or
+`dart run sqflite_common_ffi_web:setup --sqlite3mc`): `lib/main_mc_web.dart`
+(shared worker, IndexedDB) and `lib/main_mc_web_opfs.dart` (OPFS) run the app
+on `sqlite3mc.wasm`, after opening the encrypted `mc_check.db` (the console
+prints `sqlite3mc check: ..., encrypted (chacha20), run <n>`).
+
+```bash
+flutter run -d chrome -t lib/main_mc_web_opfs.dart
+```
+
+For `lib/main_mc_web.dart`: `dart run tool/flutter_run_chrome_mc.dart` (debug)
+or `dart run tool/flutter_build_and_serve_mc.dart` (release build served on
+http://localhost:8080). To see the wasm the shared worker loaded: in
+`chrome://inspect/#workers`, inspect `sqflite_sw.js?wasm=sqlite3mc` and run
+`performance.getEntriesByType('resource').map(e => e.name)` in its console.
+
 ## Shared test suite runners
 
 They run every `sqflite_common_test` suite (`all.run(context)`).

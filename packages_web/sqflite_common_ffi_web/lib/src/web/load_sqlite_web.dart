@@ -23,7 +23,10 @@ Future<SqfliteFfiWebContext> sqfliteFfiWebLoadSqlite3FileSystem(
 ) async {
   if (options.inMemory ?? false) {
     // Nothing persisted, indexedDbName is ignored.
-    return SqfliteFfiWebContextImpl(options: options, fs: InMemoryFileSystem());
+    return SqfliteFfiWebContextImpl(
+      options: options,
+      fs: InMemoryFileSystem(name: sqfliteWebInMemoryVfsName),
+    );
   }
   if (options.opfs ?? false) {
     return SqfliteFfiWebContextImpl(
@@ -32,7 +35,10 @@ Future<SqfliteFfiWebContext> sqfliteFfiWebLoadSqlite3FileSystem(
     );
   }
   var indexedDbName = options.indexedDbName ?? 'sqflite_databases';
-  final fs = await IndexedDbFileSystem.open(dbName: indexedDbName);
+  final fs = await IndexedDbFileSystem.open(
+    dbName: indexedDbName,
+    vfsName: sqfliteWebIndexedDbVfsName,
+  );
   return SqfliteFfiWebContextImpl(options: options, fs: fs);
 }
 
@@ -54,7 +60,8 @@ Future<SqfliteFfiWebContext> sqfliteFfiWebLoadSqlite3Wasm(
   }
 
   var webContext = (context as SqfliteFfiWebContextImpl);
-  final fs = webContext.fs ?? InMemoryFileSystem();
+  final fs =
+      webContext.fs ?? InMemoryFileSystem(name: sqfliteWebInMemoryVfsName);
   var wasmSqlite3 = await WasmSqlite3.loadFromUrl(uri);
   wasmSqlite3.registerVirtualFileSystem(fs, makeDefault: true);
 

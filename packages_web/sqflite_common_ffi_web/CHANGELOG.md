@@ -1,10 +1,17 @@
 ## 1.3.2-wip
 
-* A `file:` path is opened as a uri, as `sqflite_common_ffi` does on io, so its parameters apply. With
-  `sqlite3mc.wasm`, `file:x.db?vfs=multipleciphers-indexeddb` opens an encrypted database (see Encryption in
-  the README); before, `PRAGMA key` failed with `Encryption is not supported by the VFS`.
-  With `databaseFactoryFfiWebOpfs`, a `file:` path selects the database of its parsed name (`file:x.db?...`
-  is `x.db`); before, it was stored under the literal name `file:x.db`.
+* A `file:` path is opened as a uri, as `sqflite_common_ffi` does on io, so its parameters apply
+  (#1224, thanks to fatshady). The databases stored in IndexedDB do not change (sqlite already stored
+  `file:x.db` as `/x.db`). With `databaseFactoryFfiWebOpfs`, `file:x.db` now selects the database `x.db`
+  (it was stored under the literal name `file:x.db`), and `x.db` and `file:x.db` are the same database:
+  checking one no longer releases the files of the other while it is open.
+* Encryption with `sqlite3mc.wasm` (SQLite3 Multiple Ciphers): `setup --sqlite3mc` fetches it next to
+  `sqlite3.wasm`, and `file:x.db?vfs=multipleciphers-indexeddb` opens an encrypted database with
+  `PRAGMA key` in `onConfigure` (see Encryption in the README); before, `PRAGMA key` failed with
+  `Encryption is not supported by the VFS`. `sqfliteFfiWebEncryptedDatabasePath('x.db', options:)`
+  builds that path for the storage of the options (IndexedDB, OPFS or memory).
+* `setup` downloads the wasm files from the sqlite3 3.9.3 release (3.9.1 before), `sqlite3` 3.9.3 or later
+  required: run it again.
 
 ## 1.3.1
 

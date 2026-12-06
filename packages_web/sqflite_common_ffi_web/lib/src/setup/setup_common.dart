@@ -8,9 +8,18 @@ var sqlite3WasmReleaseUri = Uri.parse(
   'https://github.com/simolus3/sqlite3.dart/releases/download/$sqlite3WasmRelease',
 );
 
+/// sqlite3mc wasm release (SQLite3 Multiple Ciphers, encryption).
+var sqlite3mcWasmReleaseUri = Uri.parse(
+  'https://github.com/simolus3/sqlite3.dart/releases/download/$sqlite3mcWasmRelease',
+);
+
 /// Setup options.
 class SqfliteWebSetupOptions {
   /// Setup options.
+  ///
+  /// [sqlite3mc] also fetches `sqlite3mc.wasm` (encryption) from
+  /// [sqlite3mcWasmUri] (the release matching sqlite3 by default), next to
+  /// `sqlite3.wasm`.
   SqfliteWebSetupOptions({
     String? path,
     String? dir,
@@ -20,6 +29,8 @@ class SqfliteWebSetupOptions {
     bool? noSqlite3Wasm,
     this.sqlite3WasmFilename,
     this.sqfliteWebWorkerFilename,
+    bool? sqlite3mc,
+    Uri? sqlite3mcWasmUri,
   }) {
     this.dir = dir ?? 'web';
     this.path = normalize(absolute(path ?? '.'));
@@ -27,6 +38,8 @@ class SqfliteWebSetupOptions {
     this.verbose = verbose ?? false;
     this.noSqlite3Wasm = noSqlite3Wasm ?? false;
     this.sqlite3WasmUri = sqlite3WasmUri ?? sqlite3WasmReleaseUri;
+    this.sqlite3mc = sqlite3mc ?? false;
+    this.sqlite3mcWasmUri = sqlite3mcWasmUri ?? sqlite3mcWasmReleaseUri;
     assert(isRelative(this.dir));
   }
 
@@ -53,6 +66,16 @@ class SqfliteWebSetupOptions {
 
   /// Web worker local file (default to sqflite_sw.js or read from pubspec)
   final String? sqfliteWebWorkerFilename;
+
+  /// Fetch `sqlite3mc.wasm` (SQLite3 Multiple Ciphers, encryption) too.
+  ///
+  /// Without it, a `sqlite3mc.wasm` already in the output directory is
+  /// fetched again anyway (unless [noSqlite3Wasm]), so that it matches the
+  /// worker.
+  late final bool sqlite3mc;
+
+  /// sqlite3mc wasm uri (the release matching sqlite3 by default).
+  late final Uri sqlite3mcWasmUri;
 }
 
 /// Exported for setup, compat

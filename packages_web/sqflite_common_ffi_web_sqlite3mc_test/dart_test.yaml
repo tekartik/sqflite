@@ -1,0 +1,7 @@
+# The databases of the tests share the origin storage.
+concurrency: 1
+platforms:
+  - chrome
+compilers:
+  - dart2js
+  - dart2wasm
