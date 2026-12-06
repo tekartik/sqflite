@@ -80,6 +80,20 @@ void main() {
     },
   );
 
+  test('a file: uri selects the database sqlite opens from it', () async {
+    await fs.load('file:a.db?vfs=sqflite-opfs');
+    write('/a.db', [1]);
+
+    expect(directories.keys, ['sqflite/a.db']);
+    expect(fs.xAccess('/a.db', 0), 1);
+
+    fs.release('file:a.db');
+    expect(fs.xAccess('/a.db', 0), 0);
+    await fs.load('a.db');
+    await fs.delete('file:a.db?vfs=sqflite-opfs');
+    expect(directories, isEmpty);
+  });
+
   test('a database loads once', () async {
     var opened = 0;
     fs = OpfsDatabasesFileSystem(

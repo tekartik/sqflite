@@ -135,6 +135,32 @@ The same from Dart (io only): `setupSqfliteWebBinaries()` from
 - Importing only `sqflite_ffi_web.dart`: `Database` and `OpenDatabaseOptions`
   come from `package:sqflite_common/sqlite_api.dart` (or `sqflite`).
 
+## Encryption
+
+`sqlite3mc.wasm` (SQLite3 Multiple Ciphers, from the
+[sqlite3 releases](https://github.com/simolus3/sqlite3.dart/releases)) can
+encrypt the databases. It encrypts only on its wrapper of the file system,
+named `multipleciphers-<vfs>`: open the database with a `file:` uri naming it,
+and set the key before any other statement.
+
+```dart
+var factory = createDatabaseFactoryFfiWeb(
+  options: SqfliteFfiWebOptions(sqlite3WasmUri: Uri.parse('sqlite3mc.wasm')),
+);
+var db = await factory.openDatabase(
+  'file:my.db?vfs=multipleciphers-indexeddb',
+  options: OpenDatabaseOptions(
+    onConfigure: (db) => db.execute("PRAGMA key = 'my key'"),
+  ),
+);
+```
+
+- Without the `vfs` parameter the database is opened on the plain file system
+  and `PRAGMA key` fails with `Encryption is not supported by the VFS`.
+- `deleteDatabase` and `databaseExists` take the file name (`my.db`), not the
+  uri.
+- Encryption on the web is experimental in `package:sqlite3`.
+
 ## Limitations
 
 ### One connection per database (`singleInstance: false` not supported)

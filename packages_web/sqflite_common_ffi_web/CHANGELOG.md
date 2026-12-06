@@ -1,3 +1,11 @@
+## 1.3.2-wip
+
+* A `file:` path is opened as a uri, as `sqflite_common_ffi` does on io, so its parameters apply. With
+  `sqlite3mc.wasm`, `file:x.db?vfs=multipleciphers-indexeddb` opens an encrypted database (see Encryption in
+  the README); before, `PRAGMA key` failed with `Encryption is not supported by the VFS`.
+  With `databaseFactoryFfiWebOpfs`, a `file:` path selects the database of its parsed name (`file:x.db?...`
+  is `x.db`); before, it was stored under the literal name `file:x.db`.
+
 ## 1.3.1
 
 * Hot restart with a transaction in progress: the web worker outlives the Dart code and kept the

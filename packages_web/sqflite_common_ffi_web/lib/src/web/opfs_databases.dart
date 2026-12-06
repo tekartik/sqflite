@@ -54,7 +54,7 @@ final class OpfsDatabasesFileSystem extends BaseVirtualFileSystem {
 
   // Flat, so deleting a database never removes one stored under its name.
   String _directory(String path) {
-    final name = sqfliteFfiWebFixPath(path).replaceFirst(RegExp('^/'), '');
+    final name = sqfliteFfiWebFileName(path).replaceFirst(RegExp('^/'), '');
     return '$root/${name.replaceAll('%', '%25').replaceAll('/', '%2F')}';
   }
 
@@ -69,7 +69,7 @@ final class OpfsDatabasesFileSystem extends BaseVirtualFileSystem {
     Future<T> Function() body, {
     required bool Function() isOpen,
   }) async {
-    final key = sqfliteFfiWebFixPath(path);
+    final key = sqfliteFfiWebFileName(path);
     _calls[key] = (_calls[key] ?? 0) + 1;
     try {
       await load(path);
@@ -90,7 +90,7 @@ final class OpfsDatabasesFileSystem extends BaseVirtualFileSystem {
   /// while the worker of another tab holds it.
   Future<void> load(String path) async {
     if (isInMemoryDatabasePath(path)) return;
-    final key = sqfliteFfiWebFixPath(path);
+    final key = sqfliteFfiWebFileName(path);
     final loading = _loads[key] ??= _openDirectory(_directory(key));
     try {
       _databases[key] = await loading;
@@ -102,7 +102,7 @@ final class OpfsDatabasesFileSystem extends BaseVirtualFileSystem {
 
   /// Closes the database's files, so the worker of another tab can load it.
   void release(String path) {
-    final key = sqfliteFfiWebFixPath(path);
+    final key = sqfliteFfiWebFileName(path);
     _loads.remove(key);
     final fs = _databases.remove(key);
     if (fs is SimpleOpfsFileSystem) fs.close();
@@ -119,7 +119,7 @@ final class OpfsDatabasesFileSystem extends BaseVirtualFileSystem {
   (VirtualFileSystem, String)? _route(String path) {
     final journal = path.endsWith('-journal');
     final database = journal ? path.substring(0, path.length - 8) : path;
-    final fs = _databases[sqfliteFfiWebFixPath(database)];
+    final fs = _databases[sqfliteFfiWebFileName(database)];
     if (fs == null) return null;
     return (fs, journal ? '/database-journal' : '/database');
   }
