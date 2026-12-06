@@ -16,3 +16,18 @@ String sqfliteFfiWebFixPath(String path) {
   }
   return p.url.normalize(p.url.join('/', path));
 }
+
+/// The file sqlite opens for a database [path], in the web virtual file
+/// system: like [sqfliteFfiWebFixPath], except that a `file:` uri resolves to
+/// its path, without the parameters, as sqlite does when it opens the uri.
+///
+/// `file:x.db?vfs=y` and `x.db` are both `/x.db`, so a file system that loads
+/// or routes a database by name finds the one sqlite asks for.
+String sqfliteFfiWebFileName(String path) {
+  final fixed = sqfliteFfiWebFixPath(path);
+  if (isInMemoryDatabasePath(fixed) || !isFileUriDatabasePath(fixed)) {
+    return fixed;
+  }
+  final name = Uri.decodeComponent(Uri.parse(fixed).path);
+  return p.url.normalize(p.url.join('/', name));
+}
