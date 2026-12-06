@@ -6,7 +6,8 @@ description: >-
   to install sqlite3.wasm and sqflite_sw.js under web/, databaseFactoryFfiWeb,
   databaseFactoryFfiWebNoWebWorker, setting the global databaseFactory behind
   kIsWeb, database names and IndexedDB persistence, shared worker vs basic
-  worker, importing a database with writeDatabaseBytes, limitations and
+  worker, file: uri paths, importing a database with writeDatabaseBytes,
+  encrypted databases (setup --sqlite3mc, sqlite3mc.wasm), limitations and
   troubleshooting (missing worker file, port-bound storage, deleteDatabase).
 ---
 
@@ -40,7 +41,7 @@ Future<void> main() async {
 
 ### Dependency, binaries and import
 
-* Add `sqflite_common_ffi_web` (currently 1.2.x, Dart 3.12, `platforms: web`
+* Add `sqflite_common_ffi_web` (currently 1.3.x, Dart 3.12, `platforms: web`
   only) to `dependencies`. It depends on `sqflite_common_ffi` and
   `sqflite_common`.
 * Run `dart run sqflite_common_ffi_web:setup` in the project directory after
@@ -70,12 +71,15 @@ Future<void> main() async {
 * Encryption: `setup --sqlite3mc`, then
   `SqfliteFfiWebOptions(sqlite3WasmUri: Uri.parse('sqlite3mc.wasm'))` and the path
   of `sqfliteFfiWebEncryptedDatabasePath('my.db', options: options)` with `PRAGMA key` in
-  `onConfigure` (details: `sqflite-common-ffi-web-options`, the README
-  Encryption section).
+  `onConfigure`; for OPFS `opfs: true` in the same options
+  (`databaseFactoryFfiWebOpfs` loads `sqlite3.wasm`). Details:
+  `sqflite-common-ffi-web-options`, the README Encryption section.
 * Import `package:sqflite_common_ffi_web/sqflite_ffi_web.dart`. It exports
   only the web factories and options (`databaseFactoryFfiWeb`,
   `databaseFactoryFfiWebNoWebWorker`, `databaseFactoryFfiWebBasicWebWorker`,
+  `databaseFactoryFfiWebOpfs`, `sqfliteFfiWebOpfsSupported`,
   `createDatabaseFactoryFfiWeb`, `SqfliteFfiWebOptions`,
+  `SqfliteFfiWebOptionsExt`,
   `SqfliteFfiWebContext`, `sqfliteFfiWebLoadSqlite3Wasm`,
   `sqfliteFfiWebStartSharedWorker`, `sqliteFfiWebDebugWebWorker`,
   `sqfliteFfiWebEncryptedDatabasePath`). The
@@ -121,6 +125,12 @@ Future<void> main() async {
   database).
   `setDatabasesPath()` does not apply to relative names on the web. Do not
   build paths with `path_provider` on the web.
+* A `file:` uri is opened as a uri (since 1.3.2, as `sqflite_common_ffi` on
+  io), so its parameters apply (`file:my_db.db?vfs=...`, encryption).
+  `file:my_db.db` is the same file as `my_db.db` but another `db.path`
+  (the uri): open a database under one of them only, both at the same time
+  are two connections on one file. On OPFS, up to 1.3.1, `file:my_db.db`
+  was stored under that literal name.
 * Storage is an IndexedDB database named `sqflite_databases` (override with
   `SqfliteFfiWebOptions.indexedDbName`) holding every sqflite database of the
   origin. IndexedDB is per origin including the port: `localhost:8080` and

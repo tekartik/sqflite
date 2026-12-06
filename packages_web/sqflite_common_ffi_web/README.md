@@ -56,6 +56,13 @@ On the web a database path is only a name: there is no file system and
 `getDatabasesPath()` returns `/`. `my_db.db`, `./my_db.db` and `/my_db.db` are
 the same database (`db.path` is `/my_db.db`).
 
+A `file:` uri is opened as a uri, as `sqflite_common_ffi` does on io, so its
+parameters apply (`file:my_db.db?vfs=...`, see [Encryption](#encryption)).
+`file:my_db.db` is the same file as `my_db.db` but another `db.path` (the
+uri): open a database under one of them only, both at the same time are two
+connections (see
+[One connection per database](#one-connection-per-database-singleinstance-false-not-supported)).
+
 ### Flutter: the same code on mobile and on the web
 
 Set the default factory once in `main()`, before opening any database; the
@@ -97,7 +104,7 @@ For Windows and Linux too, see
 | `databaseFactoryFfiWeb` | in a shared worker (a basic worker when shared workers are not available, Android Chrome) | `sqlite3.wasm`, `sqflite_sw.js` | apps (default) |
 | `databaseFactoryFfiWebOpfs` | in a dedicated worker, databases on disk (OPFS) | `sqlite3.wasm`, `sqflite_sw.js` | large databases, one tab at a time per database, see [OPFS storage](#opfs-storage-opt-in) |
 | `databaseFactoryFfiWebNoWebWorker` | in the page | `sqlite3.wasm` | tools, demos, tests: a long query blocks the page, not safe across tabs |
-| `createDatabaseFactoryFfiWeb(options: ...)` | as above | as above | other file locations or names, another IndexedDB name, an in memory store (`SqfliteFfiWebOptions`) |
+| `createDatabaseFactoryFfiWeb(options: ...)` | as above | as above | other file locations or names, another IndexedDB name, an in memory store, [encryption](#encryption) (`SqfliteFfiWebOptions`) |
 
 ## Setup options
 
@@ -152,7 +159,8 @@ Once there, each later setup fetches it again, so that it matches the worker.
 Load it instead of `sqlite3.wasm` and open the database on the cipher wrapper
 of the file system, `multipleciphers-<vfs>`, named in a `file:` uri that
 `sqfliteFfiWebEncryptedDatabasePath` builds for the storage of the options.
-Set the key in `onConfigure`, before any other statement:
+Set the password with `PRAGMA key` in `onConfigure`, before any other
+statement:
 
 ```dart
 var options = SqfliteFfiWebOptions(sqlite3WasmUri: Uri.parse('sqlite3mc.wasm'));
@@ -169,7 +177,7 @@ var db = await factory.openDatabase(
 | Storage | `vfs` parameter |
 | --- | --- |
 | IndexedDB (default, `noWebWorker: true` too) | `multipleciphers-indexeddb` |
-| OPFS (`databaseFactoryFfiWebOpfs`, `opfs: true`) | `multipleciphers-sqflite-opfs` |
+| OPFS (`opfs: true` in the same options; `databaseFactoryFfiWebOpfs` loads `sqlite3.wasm`) | `multipleciphers-sqflite-opfs` |
 | Memory (`inMemory: true`) | `multipleciphers-dart-memory` |
 
 - Without the `vfs` parameter the database is opened on the plain file system
@@ -186,7 +194,15 @@ var db = await factory.openDatabase(
 - `deleteDatabase`, `databaseExists`, `readDatabaseBytes` and
   `writeDatabaseBytes` take the file name (`my.db`) or the uri.
 - A shared worker keeps the `sqlite3WasmUri` of its first use (see
-  [One configuration per page or per worker](#one-configuration-per-page-or-per-worker)).
+  [One configuration per page or per worker](#one-configuration-per-page-or-per-worker)):
+  an app that also opens databases with `sqlite3.wasm` gives the encrypted
+  factory its own worker url, the same file with a query:
+  `sharedWorkerUri: Uri.parse('sqflite_sw.js?wasm=sqlite3mc')`.
+- `PRAGMA cipher` returns a row (the cipher, `chacha20` by default) with
+  `sqlite3mc.wasm`, none with `sqlite3.wasm`. In Chrome, to see the wasm a
+  shared worker loaded: `chrome://inspect/#workers`, inspect the worker and
+  run `performance.getEntriesByType('resource').map(e => e.name)` in its
+  console.
 - Encryption on the web is experimental in `package:sqlite3`.
 - Example page and tests (both wasm files):
   [sqflite_common_ffi_web_sqlite3mc_test](https://github.com/tekartik/sqflite/tree/master/packages_web/sqflite_common_ffi_web_sqlite3mc_test).
@@ -215,7 +231,8 @@ and in a page use a single no worker configuration (`noWebWorker: true`), not
 mixed with worker factories: two no worker factories with different
 `indexedDbName` see the same databases. A shared worker keeps the options of
 its first use: for another `indexedDbName` or `sqlite3.wasm`, use another worker
-file name (`sharedWorkerUri`).
+url (`sharedWorkerUri`): another file name, or the same file with a query
+(`sqflite_sw.js?wasm=sqlite3mc`).
 
 ### Basic worker
 

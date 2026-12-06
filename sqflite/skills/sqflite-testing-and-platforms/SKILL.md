@@ -78,7 +78,9 @@ void main() {
   when read before an implementation registered; `databaseFactoryOrNull` is
   the nullable getter.
 * Encryption: `sqflite_sqlcipher` on Android/iOS/macOS (same API, shares
-  `sqflite_common`); on desktop see the `sqflite_common_ffi` documentation.
+  `sqflite_common`); on desktop see the `sqflite_common_ffi` documentation;
+  on the web `sqflite_common_ffi_web` 1.3.2+ with `sqlite3mc.wasm`
+  (`setup --sqlite3mc`, `sqfliteFfiWebEncryptedDatabasePath`).
 
 ### Writing testable code
 

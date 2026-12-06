@@ -42,7 +42,11 @@ Future<Database> openEncryptedDatabase(String path, String password) {
 ```
 
 Opening an encrypted database with a wrong password fails with a
-`DatabaseException` (`file is not a database`).
+`DatabaseException` (`file is not a database`). The password is an SQL
+string: double its quotes (`password.replaceAll("'", "''")`).
+
+On the web, `sqflite_common_ffi_web` 1.3.2 or later encrypts with
+`sqlite3mc.wasm`, see its [Encryption section](https://github.com/tekartik/sqflite/blob/master/packages_web/sqflite_common_ffi_web/README.md#encryption).
 
 ## Before 2.4.0 (sqlite3 v2)
 

@@ -1,4 +1,4 @@
-## 1.3.2-wip
+## 1.3.2
 
 * A `file:` path is opened as a uri, as `sqflite_common_ffi` does on io, so its parameters apply
   (#1224, thanks to fatshady). The databases stored in IndexedDB do not change (sqlite already stored

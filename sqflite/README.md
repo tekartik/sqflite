@@ -44,7 +44,8 @@ When to use what:
 * A Dart program (command line, server) or unit tests: `sqflite_common_ffi`.
 * The web: `sqflite_common_ffi_web` (experimental).
 * Encryption: [`sqflite_sqlcipher`](https://pub.dev/packages/sqflite_sqlcipher)
-  (by another author, same API).
+  (by another author, same API); on the web, `sqflite_common_ffi_web` with
+  `sqlite3mc.wasm`.
 
 Requirements: Android (the plugin's `minSdk` is 19, your Flutter version's
 minimum applies), iOS 12, macOS 10.14 (CocoaPods or Swift Package Manager).

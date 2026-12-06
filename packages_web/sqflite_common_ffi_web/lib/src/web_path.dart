@@ -41,9 +41,11 @@ String sqfliteFfiWebFileName(String path) {
 ///
 /// `sqfliteFfiWebEncryptedDatabasePath('my.db')` is
 /// `file:my.db?vfs=multipleciphers-indexeddb`. Open it with a factory loading
-/// `sqlite3mc.wasm` (`sqlite3WasmUri`) and set the key in `onConfigure`
-/// (`PRAGMA key = '...'`). `databaseExists`, `deleteDatabase`,
-/// `readDatabaseBytes` and `writeDatabaseBytes` take it, or [name].
+/// `sqlite3mc.wasm` (`sqlite3WasmUri`) and set the password in `onConfigure`
+/// (`PRAGMA key = '...'`, its quotes doubled). For OPFS, `opfs: true` in
+/// the same options (`databaseFactoryFfiWebOpfs` loads `sqlite3.wasm`).
+/// `databaseExists`, `deleteDatabase`, `readDatabaseBytes` and
+/// `writeDatabaseBytes` take it, or [name].
 ///
 /// [name] is a database name or path (`my.db`, `/dir/my.db`); a `file:` uri
 /// or an in memory path throws an [ArgumentError].

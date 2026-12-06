@@ -4,7 +4,7 @@ description: >-
   Use when customizing or debugging sqflite on the web with
   package:sqflite_common_ffi_web beyond the default factory:
   createDatabaseFactoryFfiWeb, SqfliteFfiWebOptions (sqlite3WasmUri and
-  encryption with sqlite3mc.wasm,
+  encryption with sqlite3mc.wasm and sqfliteFfiWebEncryptedDatabasePath,
   sharedWorkerUri, indexedDbName, inMemory, opfs, forceAsBasicWorker), OPFS
   storage (databaseFactoryFfiWebOpfs, sqfliteFfiWebOpfsSupported), serving
   sqlite3.wasm and sqflite_sw.js from another location or name, the
@@ -60,8 +60,8 @@ final databaseFactoryCustomWeb = createDatabaseFactoryFfiWeb(
   options arriving later (another tab, a second factory with the same
   `sharedWorkerUri`) do not change a running worker. Use one option set per
   worker script; for a different `indexedDbName` or `sqlite3WasmUri` use a
-  different `sharedWorkerUri` (a copy of the worker file) or
-  `noWebWorker: true`.
+  different `sharedWorkerUri` (a copy of the worker file, or the same file
+  with a query: `sqflite_sw.js?wasm=sqlite3mc`) or `noWebWorker: true`.
 
 ### SqfliteFfiWebOptions
 
@@ -71,7 +71,9 @@ final databaseFactoryCustomWeb = createDatabaseFactoryFfiWeb(
   `Uri.parse('sqlite3mc.wasm')` (fetched by `setup --sqlite3mc`) encrypts:
   open `sqfliteFfiWebEncryptedDatabasePath('my.db', options: options)`
   (`file:my.db?vfs=multipleciphers-indexeddb`, `multipleciphers-sqflite-opfs`
-  with `opfs: true`) and run
+  with `opfs: true`, `multipleciphers-dart-memory` with `inMemory: true`;
+  `databaseFactoryFfiWebOpfs` loads `sqlite3.wasm`, so set `opfs: true` in
+  these options) and run
   `PRAGMA key = '...'` in `onConfigure`. Without the `vfs` parameter
   `PRAGMA key` fails (`Encryption is not supported by the VFS`); with
   `sqlite3.wasm` the `vfs` fails (`no such vfs`) but a `PRAGMA key` alone is
@@ -152,7 +154,10 @@ final databaseFactoryCustomWeb = createDatabaseFactoryFfiWeb(
   `main_recv:`) and worker start-up steps.
 * Inspect the shared worker (console, breakpoints, network) in Chrome at
   `chrome://inspect/#workers`. Application > IndexedDB shows the
-  `sqflite_databases` store.
+  `sqflite_databases` store. The wasm a worker loaded: in its console,
+  `performance.getEntriesByType('resource').map(e => e.name)` (its
+  Network tab only shows the requests made once opened); from the app,
+  `PRAGMA cipher` returns a row only with `sqlite3mc.wasm`.
 * The database is tied to the origin including the port: keep the same dev
   server port between runs.
 * A failure at the first call with the console error "An error occurred

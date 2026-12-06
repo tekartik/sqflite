@@ -8,3 +8,7 @@ Since support is provided both on flutter and on DartVM on MacOS/Linux/Windows, 
 See [here](https://github.com/tekartik/sqflite/blob/master/sqflite_common_ffi/doc/encryption_support.md) for more information
 of how encryption is supported on Desktop.
 
+On the web, [`sqflite_common_ffi_web`](https://pub.dev/packages/sqflite_common_ffi_web)
+1.3.2 or later encrypts with `sqlite3mc.wasm` (SQLite3 Multiple Ciphers), see its
+[Encryption section](https://github.com/tekartik/sqflite/blob/master/packages_web/sqflite_common_ffi_web/README.md#encryption).
+
