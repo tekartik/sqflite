@@ -9,6 +9,10 @@ const String methodAndroidSetLocale = 'androidSetLocale';
 /// Locale param.
 const String paramLocale = 'locale';
 
+/// Open param: write-ahead logging managed by Android for the database being
+/// opened (bool), absent for the value of the manifest.
+const String paramAndroidWalEnabled = 'androidWalEnabled';
+
 /// Private implementation in an extension for Android only
 extension SqfliteDatabaseAndroidExtImpl on Database {
   SqfliteDatabaseMixin get _mixin => this as SqfliteDatabaseMixin;

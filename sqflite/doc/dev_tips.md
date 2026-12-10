@@ -197,6 +197,30 @@ try {
 }
 ```
 
+### Enable WAL on Android for the databases of a factory
+
+Without the manifest, the plugin factory can be asked to open its databases
+as the meta-data does (write-ahead logging managed by Android), for these
+databases only:
+
+```dart
+var factory = databaseFactorySqflitePluginWithDefaultOpenOptions(
+  DefaultOpenDatabaseOptionsSqflitePlugin(
+    androidWalEnabled: true,
+    // iOS and macOS (changes nothing on Android then)
+    onConfigure: (db) => db.setJournalMode('WAL'),
+  ),
+);
+var db = await factory.openDatabase(path);
+```
+
+`androidWalEnabled` is ignored on iOS and macOS, and for a read-only or an
+in-memory database; `false` opens without it even when the manifest enables
+it. `onConfigure` is called at each open, before the one of the open. A
+package that opens its own databases (idb_sqflite, sembast_sqflite) gets both
+when given this factory. The factory shares the databases of
+`databaseFactorySqflitePlugin`: a database already open is returned as is.
+
 ### Generic way of enabling WAL mode
 
 As of `sqflite_common` 2.5.6, you can simply use during `onConfigure`:

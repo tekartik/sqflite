@@ -68,6 +68,9 @@ class Database {
     final int logLevel;
     @NonNull
     final Context context;
+    /// Write-ahead logging asked for this database at open, null for the manifest value.
+    @Nullable
+    final Boolean walEnabled;
     /// Delayed operations not in the current transaction.
     final List<QueuedOperation> noTransactionOperationQueue = new ArrayList<>();
     final Map<Integer, SqfliteCursor> cursors = new HashMap<>();
@@ -84,11 +87,16 @@ class Database {
     private int lastCursorId = 0; // incremental cursor id
 
     Database(Context context, String path, int id, boolean singleInstance, int logLevel) {
+        this(context, path, id, singleInstance, logLevel, null);
+    }
+
+    Database(Context context, String path, int id, boolean singleInstance, int logLevel, @Nullable Boolean walEnabled) {
         this.context = context;
         this.path = path;
         this.singleInstance = singleInstance;
         this.id = id;
         this.logLevel = logLevel;
+        this.walEnabled = walEnabled;
     }
 
     @VisibleForTesting
@@ -153,7 +161,8 @@ class Database {
                 }
             }
         }
-        if (walGloballyEnabled) {
+        // The value of the open call wins over the manifest one
+        if (walEnabled != null ? walEnabled : walGloballyEnabled) {
             // Turned on since 2.1.0-dev.1
             flags |= SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING;
         }

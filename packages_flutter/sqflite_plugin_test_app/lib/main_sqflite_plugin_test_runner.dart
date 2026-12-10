@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_test/all_test.dart' as all;
 import 'package:sqflite_common_test/sqflite_test.dart';
+import 'package:sqflite_plugin_test_app/sqflite_plugin_only_test.dart';
 
 /// Plugin test context (Android, iOS, macOS).
 class SqflitePluginTestContext extends SqfliteLocalTestContext {
@@ -19,7 +20,8 @@ class SqflitePluginTestContext extends SqfliteLocalTestContext {
 /// Test runner context
 var testContext = SqflitePluginTestContext();
 
-/// Runs sqflite_common_test on the sqflite plugin, results in the console:
+/// Runs sqflite_common_test, then the plugin only tests, on the sqflite
+/// plugin, results in the console:
 ///
 /// `flutter run -t lib/main_sqflite_plugin_test_runner.dart -d <device id>`
 ///
@@ -27,4 +29,5 @@ var testContext = SqflitePluginTestContext();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   all.run(testContext);
+  sqflitePluginOnlyTests(testContext);
 }

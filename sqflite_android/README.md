@@ -62,6 +62,10 @@ Android only helpers (`androidSetLocale`) are in `package:sqflite`.
   `await db.setJournalMode('WAL')`, or for every database with this meta-data
   in `<application>` of `android/app/src/main/AndroidManifest.xml`:
   `<meta-data android:name="com.tekartik.sqflite.wal_enabled" android:value="true" />`.
+  What the meta-data does (Android manages the write-ahead logging) can be
+  asked from Dart for the databases of a factory, without the manifest:
+  `databaseFactorySqflitePluginWithDefaultOpenOptions(DefaultOpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true))`
+  in `package:sqflite`.
 * A read-write open of a corrupt file deletes it (Android default handler); a
   `readOnly: true` open keeps it and fails on the first access.
 * An insert ignored by a conflict (`ConflictAlgorithm.ignore`) returns -1

@@ -68,6 +68,8 @@ public class Constant {
     // when opening a database
     static final String PARAM_READ_ONLY = "readOnly"; // boolean
     static final String PARAM_SINGLE_INSTANCE = "singleInstance"; // boolean
+    // Write-ahead logging for this database (null: the manifest value)
+    static final String PARAM_ANDROID_WAL_ENABLED = "androidWalEnabled"; // boolean
     static final String PARAM_LOG_LEVEL = "logLevel"; // int
     static final String PARAM_THREAD_PRIORITY = "androidThreadPriority"; // int
     static final String PARAM_THREAD_COUNT = "androidThreadCount"; // int

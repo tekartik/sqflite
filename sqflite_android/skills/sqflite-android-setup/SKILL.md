@@ -46,7 +46,11 @@ dependencies:
 * WAL is disabled by default. Enable it globally with
   `<meta-data android:name="com.tekartik.sqflite.wal_enabled"
   android:value="true"/>` inside `<application>` in
-  `android/app/src/main/AndroidManifest.xml`, or per open with
+  `android/app/src/main/AndroidManifest.xml`, for the databases of a factory
+  with `databaseFactorySqflitePluginWithDefaultOpenOptions(
+  DefaultOpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true))` of
+  `package:sqflite` (the same Android managed WAL, `false` turns it off
+  for them whatever the manifest), or per open with
   `db.setJournalMode('WAL')` in `onConfigure`. Since 2.4.5
   `execute('PRAGMA journal_mode=WAL')` works too (before, Android rejected an
   `execute` returning a row; `setJournalMode` falls back to `rawQuery`).

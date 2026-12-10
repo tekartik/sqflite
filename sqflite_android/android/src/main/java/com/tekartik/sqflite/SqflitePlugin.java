@@ -18,6 +18,7 @@ import static com.tekartik.sqflite.Constant.METHOD_OPTIONS;
 import static com.tekartik.sqflite.Constant.METHOD_QUERY;
 import static com.tekartik.sqflite.Constant.METHOD_QUERY_CURSOR_NEXT;
 import static com.tekartik.sqflite.Constant.METHOD_UPDATE;
+import static com.tekartik.sqflite.Constant.PARAM_ANDROID_WAL_ENABLED;
 import static com.tekartik.sqflite.Constant.PARAM_CMD;
 import static com.tekartik.sqflite.Constant.PARAM_ID;
 import static com.tekartik.sqflite.Constant.PARAM_LOCALE;
@@ -345,6 +346,9 @@ public class SqflitePlugin implements FlutterPlugin, MethodCallHandler {
         final boolean inMemory = isInMemoryPath(path);
 
         final boolean singleInstance = !Boolean.FALSE.equals(call.argument(PARAM_SINGLE_INSTANCE)) && !inMemory;
+        // Write-ahead logging for this database, null (the manifest value) when not specified
+        // Android does not support it for an in-memory database, nor for a read-only one.
+        final Boolean walEnabled = inMemory ? null : call.argument(PARAM_ANDROID_WAL_ENABLED);
 
         // For single instance we create or reuse a thread right away
         // DO NOT TRY TO LOAD existing instance, the database has been closed
@@ -383,7 +387,7 @@ public class SqflitePlugin implements FlutterPlugin, MethodCallHandler {
         }
         final int databaseId = newDatabaseId;
 
-        final Database database = new Database(context, path, databaseId, singleInstance, logLevel);
+        final Database database = new Database(context, path, databaseId, singleInstance, logLevel, walEnabled);
 
         synchronized (databaseMapLocker) {
             // Create worker pool if necessary

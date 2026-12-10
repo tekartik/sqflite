@@ -136,7 +136,11 @@ void main() {
   `pod install`. In an FCM background handler, register plugins early.
 * Android: WAL is off by default. Enable it with `<meta-data
   android:name="com.tekartik.sqflite.wal_enabled" android:value="true"/>` in
-  the `<application>` manifest element, or portably with
+  the `<application>` manifest element, for the databases of a factory
+  with `databaseFactorySqflitePluginWithDefaultOpenOptions(
+  DefaultOpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true))` (give
+  that factory to the package opening the databases, such as idb_sqflite or
+  sembast_sqflite), or portably with
   `db.setJournalMode('WAL')` in `onConfigure`. Read-only opens do not
   delete a corrupt file; read-write opens follow Android's default handler
   (the file is removed).
