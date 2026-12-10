@@ -1,3 +1,11 @@
+## 2.4.7-1
+
+* `androidWalEnabled` open parameter: write-ahead logging managed by Android
+  (`SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING`) for the database opened, instead of the
+  `com.tekartik.sqflite.wal_enabled` manifest value (`false` opens without it whatever the
+  manifest). Set from `package:sqflite`: `OpenDatabaseOptionsSqflitePlugin`,
+  `DefaultOpenDatabaseOptionsSqflitePlugin`, `databaseFactorySqflitePluginWal`.
+
 ## 2.4.6
 
 * Fix a crash (NullPointerException on the database thread, the app dies) when opening a path

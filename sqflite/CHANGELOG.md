@@ -1,3 +1,13 @@
+## 2.4.7-1
+
+* `OpenDatabaseOptionsSqflitePlugin` and `DefaultOpenDatabaseOptionsSqflitePlugin`:
+  `androidWalEnabled`, write-ahead logging (WAL) managed by Android without the
+  `com.tekartik.sqflite.wal_enabled` manifest value, for one open or, with
+  `withDefaultOpenOptions()`, for every database of a factory (with an `onConfigure`)
+* `databaseFactorySqflitePluginWal`: the plugin factory opening its databases in WAL mode
+  (managed by Android, `PRAGMA journal_mode = WAL` at each open on iOS and macOS)
+* Requires sqflite_android 2.4.7-1 and sqflite_common 2.5.18-1
+
 ## 2.4.6
 
 * `databaseFactorySqflitePlugin`: a native error without message throws a

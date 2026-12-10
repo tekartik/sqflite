@@ -1,4 +1,4 @@
-## 2.5.18
+## 2.5.18-1
 
 * Add `withDefaultOpenOptions()` extension method on `DatabaseFactory` and
   `DefaultOpenDatabaseOptions`: a factory whose databases are all configured
