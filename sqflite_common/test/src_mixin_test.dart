@@ -228,6 +228,28 @@ void run() {
           'singleInstance': true,
         });
       });
+      test('extraOpenArguments', () async {
+        final db =
+            await mockDatabaseFactory.openDatabase(
+                  'extra_open_arguments.db',
+                  options: SqfliteOpenDatabaseOptions(
+                    // Never over the arguments of sqflite.
+                    extraOpenArguments: {'custom': true, 'path': 'other'},
+                  ),
+                )
+                as MockDatabase;
+        await db.close();
+        expect(db.argumentsLists.first, <String, Object?>{
+          'custom': true,
+          'path': absolute(
+            join(
+              await mockDatabaseFactory.getDatabasesPath(),
+              'extra_open_arguments.db',
+            ),
+          ),
+          'singleInstance': true,
+        });
+      });
       test('not single_instance', () async {
         // var db = mockDatabaseFactory.newEmptyDatabase();
         final db =

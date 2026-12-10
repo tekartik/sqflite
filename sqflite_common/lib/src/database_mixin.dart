@@ -952,7 +952,12 @@ mixin SqfliteDatabaseMixin implements SqfliteDatabase {
   ///
   /// id does not run any callback calls
   Future<int> openDatabase() async {
-    final params = <String, Object?>{paramPath: path};
+    final options = this.options;
+    final params = <String, Object?>{
+      // The arguments of the implementation first: never over ours.
+      if (options is SqfliteOpenDatabaseOptions) ...?options.extraOpenArguments,
+      paramPath: path,
+    };
     if (readOnly) {
       params[paramReadOnly] = true;
     }

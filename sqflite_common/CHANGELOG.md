@@ -4,7 +4,9 @@
   `DefaultOpenDatabaseOptions`: a factory whose databases are all configured
   by an `onConfigure` called first at each open, before the one of the open
   (journal mode, encryption key, pragmas), for any implementation and any
-  package opening its databases on it
+  package opening its databases on it. An implementation can extend
+  `DefaultOpenDatabaseOptions` with its own options
+  (`DefaultOpenDatabaseOptionsSqflitePlugin` in `sqflite`)
 
 ## 2.5.17
 

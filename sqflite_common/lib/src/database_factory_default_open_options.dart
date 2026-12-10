@@ -9,6 +9,10 @@ import 'package:sqflite_common/src/open_options.dart';
 ///
 /// They are not a fallback: they are applied on top of the
 /// [OpenDatabaseOptions] given to each `openDatabase` call.
+///
+/// An implementation may add its own options to it
+/// (`DefaultOpenDatabaseOptionsSqflitePlugin` of `package:sqflite`, for
+/// Android): given to `withDefaultOpenOptions` like this one.
 class DefaultOpenDatabaseOptions {
   /// Default open options.
   ///
@@ -66,7 +70,7 @@ extension SqfliteDatabaseFactoryDefaultOpenOptionsExtension on DatabaseFactory {
   /// with `sandbox()`, in any order. The returned factory cannot be set as
   /// the global `databaseFactory`.
   DatabaseFactory withDefaultOpenOptions(DefaultOpenDatabaseOptions options) {
-    if (options.onConfigure == null) {
+    if (options.onConfigure == null && _extraOpenArguments(options) == null) {
       return this;
     }
     return _SqfliteDatabaseFactoryDefaultOpenOptions(
@@ -75,6 +79,13 @@ extension SqfliteDatabaseFactoryDefaultOpenOptionsExtension on DatabaseFactory {
     );
   }
 }
+
+/// The arguments the default options of an implementation add to the open
+/// call, null for none.
+Map<String, Object?>? _extraOpenArguments(DefaultOpenDatabaseOptions options) =>
+    options is SqfliteDefaultOpenDatabaseOptionsImpl
+    ? (options as SqfliteDefaultOpenDatabaseOptionsImpl).extraOpenArguments
+    : null;
 
 class _SqfliteDatabaseFactoryDefaultOpenOptions implements DatabaseFactory {
   _SqfliteDatabaseFactoryDefaultOpenOptions({
@@ -104,6 +115,11 @@ class _SqfliteDatabaseFactoryDefaultOpenOptions implements DatabaseFactory {
               await openOnConfigure(db);
             };
     }
+    var extraOpenArguments = <String, Object?>{
+      ...?_extraOpenArguments(defaultOptions),
+      // The ones of the open, or of default options applied after these, win.
+      if (options is SqfliteOpenDatabaseOptions) ...?options.extraOpenArguments,
+    };
     return SqfliteOpenDatabaseOptions(
       version: options?.version,
       onConfigure: onConfigure,
@@ -116,6 +132,9 @@ class _SqfliteDatabaseFactoryDefaultOpenOptions implements DatabaseFactory {
       rollbackActiveTransactionOnOpen: options is SqfliteOpenDatabaseOptions
           ? options.rollbackActiveTransactionOnOpen
           : null,
+      extraOpenArguments: extraOpenArguments.isEmpty
+          ? null
+          : extraOpenArguments,
     );
   }
 

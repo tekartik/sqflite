@@ -66,8 +66,75 @@ class _FakeDatabaseFactory implements DatabaseFactory {
   String toString() => 'fake';
 }
 
+/// Default options of an implementation, adding arguments to the open call.
+class _CustomDefaultOpenDatabaseOptions extends DefaultOpenDatabaseOptions
+    implements SqfliteDefaultOpenDatabaseOptionsImpl {
+  const _CustomDefaultOpenDatabaseOptions(this.arguments, {super.onConfigure});
+
+  final Map<String, Object?>? arguments;
+
+  @override
+  Map<String, Object?>? get extraOpenArguments => arguments;
+}
+
 void main() {
   group('database_factory_default_open_options', () {
+    test('extraOpenArguments of a subclass', () async {
+      var fake = _FakeDatabaseFactory();
+      Map<String, Object?>? lastArguments() =>
+          (fake.lastOptions as SqfliteOpenDatabaseOptions).extraOpenArguments;
+
+      var factory = fake.withDefaultOpenOptions(
+        const _CustomDefaultOpenDatabaseOptions({'a': 1, 'c': 1}),
+      );
+      expect(factory, isNot(same(fake)));
+      await factory.openDatabase('a.db');
+      expect(lastArguments(), {'a': 1, 'c': 1});
+      await factory.openDatabase('a.db', options: OpenDatabaseOptions());
+      expect(lastArguments(), {'a': 1, 'c': 1});
+
+      // The ones of the open win.
+      await factory.openDatabase(
+        'a.db',
+        options: SqfliteOpenDatabaseOptions(
+          extraOpenArguments: {'a': 2, 'b': 2},
+        ),
+      );
+      expect(lastArguments(), {'a': 2, 'c': 1, 'b': 2});
+
+      // Applied twice: the last given wins, each onConfigure is called.
+      var order = <String>[];
+      var twice = fake
+          .withDefaultOpenOptions(
+            _CustomDefaultOpenDatabaseOptions({
+              'a': 1,
+              'c': 1,
+            }, onConfigure: (db) => order.add('first')),
+          )
+          .withDefaultOpenOptions(
+            _CustomDefaultOpenDatabaseOptions({
+              'a': 3,
+            }, onConfigure: (db) => order.add('second')),
+          );
+      await twice.openDatabase('a.db');
+      expect(lastArguments(), {'a': 3, 'c': 1});
+      expect(order, ['first', 'second']);
+
+      // None: nothing to apply, none in the options of the open.
+      expect(
+        fake.withDefaultOpenOptions(
+          const _CustomDefaultOpenDatabaseOptions(null),
+        ),
+        same(fake),
+      );
+      await fake
+          .withDefaultOpenOptions(
+            DefaultOpenDatabaseOptions(onConfigure: (db) {}),
+          )
+          .openDatabase('a.db');
+      expect(lastArguments(), isNull);
+    });
+
     test('onConfigure first, then the one of the open', () async {
       var factory = _FakeDatabaseFactory();
       var order = <String>[];
