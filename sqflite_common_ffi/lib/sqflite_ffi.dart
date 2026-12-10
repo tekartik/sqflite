@@ -7,5 +7,6 @@ export 'src/sqflite_ffi.dart'
         SqfliteFfiInit,
         databaseFactoryFfi,
         databaseFactoryFfiNoIsolate,
+        databaseFactoryFfiWal,
         createDatabaseFactoryFfi,
         sqfliteFfiInit;

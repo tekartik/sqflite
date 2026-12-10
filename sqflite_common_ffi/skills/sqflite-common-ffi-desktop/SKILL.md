@@ -55,7 +55,8 @@ skills (`sqflite-open-database`, `sqflite-crud-and-transactions`,
   only). In a Flutter project either import works; prefer `sqflite_common_ffi`
   in code shared with tests.
 * Public API of the package: `sqfliteFfiInit`, `databaseFactoryFfi`,
-  `databaseFactoryFfiNoIsolate`, `createDatabaseFactoryFfi`, the `SqfliteFfiInit`
+  `databaseFactoryFfiNoIsolate`, `databaseFactoryFfiWal`,
+  `createDatabaseFactoryFfi`, the `SqfliteFfiInit`
   typedef (`void Function()`) and `SqfliteFfiIsolatePortServer`. Nothing under
   `src/` is meant to be imported.
 
@@ -68,6 +69,13 @@ skills (`sqflite-open-database`, `sqflite-crud-and-transactions`,
 * `databaseFactoryFfi` is a global `DatabaseFactory` (tag `ffi`). Every call
   is sent to one background `SqfliteIsolate` spawned lazily on first use and
   shared by all ffi factories of the current Dart isolate.
+* `databaseFactoryFfiWal` (2.4.8) is `databaseFactoryFfi` opening its
+  databases in WAL mode: `PRAGMA journal_mode = WAL` at each open, before the
+  `onConfigure` of the open, not for a read-only nor an in-memory database.
+  Give it to a package opening its own databases (idb_sqflite,
+  sembast_sqflite). It shares the databases of `databaseFactoryFfi` (one
+  already open is returned as is) and cannot be set as the global
+  `databaseFactory`. It throws `UnimplementedError` on the web.
 * `databaseFactoryFfiNoIsolate` runs SQLite synchronously in the calling
   isolate. Use it inside a background isolate you already own
   (`Isolate.run`, `compute`) or in Flutter widget tests. In the main isolate of

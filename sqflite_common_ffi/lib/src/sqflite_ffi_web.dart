@@ -21,6 +21,13 @@ DatabaseFactory get databaseFactoryFfiNoIsolate => throw UnimplementedError(
   'databaseFactoryFfiNoIsolate only supported for io application',
 );
 
+/// The database factory to use for ffi in write-ahead logging mode.
+///
+/// Not supported on the web.
+DatabaseFactory get databaseFactoryFfiWal => throw UnimplementedError(
+  'databaseFactoryFfiWal only supported for io application',
+);
+
 /// Creates an FFI database factory
 DatabaseFactory createDatabaseFactoryFfi({
   SqfliteFfiInit? ffiInit,

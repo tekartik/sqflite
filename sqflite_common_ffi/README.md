@@ -184,6 +184,22 @@ If your existing application uses sqflite on iOS/Android/MacOS, you can also set
 your
 application [work on Linux and windows](https://github.com/tekartik/sqflite/blob/master/sqflite_common_ffi/doc/using_ffi_instead_of_sqflite.md).
 
+## WAL mode
+
+`databaseFactoryFfiWal` is `databaseFactoryFfi` opening its databases in
+write-ahead logging (WAL) mode: `PRAGMA journal_mode = WAL` is run at each
+open, before the `onConfigure` of the open (not for a read-only nor an
+in-memory database).
+
+```dart
+sqfliteFfiInit();
+var db = await databaseFactoryFfiWal.openDatabase(path);
+```
+
+It shares the databases of `databaseFactoryFfi`: one already open is returned
+as is. WAL needs every process using the file on the same machine (no network
+file system).
+
 ## Handling errors
 
 Errors are thrown as a `DatabaseException`, exported by

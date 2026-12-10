@@ -4,6 +4,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi/src/windows/setup.dart';
 
 import 'database_factory_ffi_io.dart';
+import 'database_factory_ffi_wal.dart';
 
 /// The sqflite database factory using ffi (`package:sqlite3`).
 ///
@@ -50,6 +51,35 @@ DatabaseFactory get databaseFactoryFfi => databaseFactoryFfiImpl;
 /// Currently supports Win/Mac/Linux.
 DatabaseFactory get databaseFactoryFfiNoIsolate =>
     databaseFactoryFfiNoIsolateImpl;
+
+final DatabaseFactory _databaseFactoryFfiWal = DatabaseFactoryFfiWal(
+  delegate: databaseFactoryFfi,
+);
+
+/// [databaseFactoryFfi] opening its databases in write-ahead logging (WAL)
+/// mode, the other calls (delete, exists, paths, bytes) being its own.
+///
+/// `PRAGMA journal_mode = WAL` is run at each open, before the `onConfigure`
+/// of the open: a setting that must come before it (`PRAGMA auto_vacuum`,
+/// the key of an encrypted database) needs [databaseFactoryFfi] with its own
+/// `onConfigure` instead. A read-only or an in-memory database is opened as
+/// [databaseFactoryFfi] does.
+///
+/// ```dart
+/// sqfliteFfiInit();
+/// var db = await databaseFactoryFfiWal.openDatabase(path);
+/// ```
+///
+/// It shares the databases of [databaseFactoryFfi]: a database is a single
+/// instance per path by default, and one already open is returned as is, its
+/// journal mode unchanged. Use this factory only for the databases it
+/// configures. It cannot be set as the global `databaseFactory`.
+///
+/// Write-ahead logging needs every process using the file on the same
+/// machine (no network file system).
+///
+/// Not supported on the web.
+DatabaseFactory get databaseFactoryFfiWal => _databaseFactoryFfiWal;
 
 /// Initialize ffi loader, call it once before using [databaseFactoryFfi].
 ///
