@@ -137,10 +137,13 @@ void main() {
 * Android: WAL is off by default. Enable it with `<meta-data
   android:name="com.tekartik.sqflite.wal_enabled" android:value="true"/>` in
   the `<application>` manifest element, for the databases of a factory
-  with `databaseFactorySqflitePluginWithDefaultOpenOptions(
-  DefaultOpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true))` (give
-  that factory to the package opening the databases, such as idb_sqflite or
-  sembast_sqflite), or portably with
+  with `databaseFactorySqflitePluginWal` (WAL on iOS and macOS too) or
+  `databaseFactory.withDefaultOpenOptions(
+  DefaultOpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true,
+  onConfigure: ...))` (give that factory to the package opening the
+  databases, such as idb_sqflite or sembast_sqflite), for one open with
+  `OpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true)`, or portably
+  with
   `db.setJournalMode('WAL')` in `onConfigure`. Read-only opens do not
   delete a corrupt file; read-write opens follow Android's default handler
   (the file is removed).

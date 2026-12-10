@@ -197,14 +197,25 @@ try {
 }
 ```
 
-### Enable WAL on Android for the databases of a factory
+### Enable WAL for the databases of a factory
 
-Without the manifest, the plugin factory can be asked to open its databases
-as the meta-data does (write-ahead logging managed by Android), for these
-databases only:
+`databaseFactorySqflitePluginWal` is the plugin factory opening its databases
+in WAL mode, without the manifest: managed by Android there, as the meta-data
+does, set by the pragma at each open on iOS and macOS.
 
 ```dart
-var factory = databaseFactorySqflitePluginWithDefaultOpenOptions(
+var db = await databaseFactorySqflitePluginWal.openDatabase(path);
+// or for the databases of a package
+var idbFactory = getIdbFactorySqflite(databaseFactorySqflitePluginWal);
+```
+
+To choose what is applied, give the factory default open options with
+`withDefaultOpenOptions` (`sqflite_common` 2.5.18):
+`DefaultOpenDatabaseOptionsSqflitePlugin` adds the options of the plugin to
+`DefaultOpenDatabaseOptions`.
+
+```dart
+var factory = databaseFactory.withDefaultOpenOptions(
   DefaultOpenDatabaseOptionsSqflitePlugin(
     androidWalEnabled: true,
     // iOS and macOS (changes nothing on Android then)
@@ -218,8 +229,20 @@ var db = await factory.openDatabase(path);
 in-memory database; `false` opens without it even when the manifest enables
 it. `onConfigure` is called at each open, before the one of the open. A
 package that opens its own databases (idb_sqflite, sembast_sqflite) gets both
-when given this factory. The factory shares the databases of
-`databaseFactorySqflitePlugin`: a database already open is returned as is.
+when given this factory. These factories share the databases of the factory
+they come from: a database already open is returned as is.
+
+For one database, the same option is in the options of the open:
+
+```dart
+var db = await databaseFactory.openDatabase(
+  path,
+  options: OpenDatabaseOptionsSqflitePlugin(
+    version: 1,
+    androidWalEnabled: true,
+  ),
+);
+```
 
 ### Generic way of enabling WAL mode
 

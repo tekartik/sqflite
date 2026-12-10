@@ -10,7 +10,6 @@ import 'package:sqflite_common/sqflite.dart' as sqflite_common;
 import 'package:sqflite_common/src/mixin/platform.dart';
 
 import 'dev_utils.dart'; // ignore: unused_import
-import 'factory_default_open_options.dart';
 
 /// sqflite Default factory
 @visibleForTesting
@@ -47,13 +46,6 @@ class SqfliteDatabaseFactoryImpl with SqfliteDatabaseFactoryMixin {
   @override
   Future<T> wrapDatabaseException<T>(Future<T> Function() action) =>
       impl.wrapDatabaseException(action);
-
-  /// A database sending the plugin open options, if any, at open.
-  @override
-  SqfliteDatabase newDatabase(
-    SqfliteDatabaseOpenHelper openHelper,
-    String path,
-  ) => SqflitePluginDatabase(openHelper, path);
 
   @override
   Future<T> invokeMethod<T>(String method, [Object? arguments]) =>

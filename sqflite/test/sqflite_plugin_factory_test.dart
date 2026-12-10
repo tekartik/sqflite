@@ -63,16 +63,24 @@ void main() {
     }
   });
 
-  group('databaseFactorySqflitePluginWithDefaultOpenOptions', () {
+  group('open options of the plugin', () {
     /// The arguments of the open calls received by the plugin.
     late List<Object?> openArguments;
+
+    /// The sql of the statements received by the plugin.
+    late List<Object?> statements;
     var lastId = 0;
     setUp(() {
       openArguments = [];
+      statements = [];
       _setMockHandler((call) async {
         if (call.method == 'openDatabase') {
           openArguments.add(call.arguments);
           return ++lastId;
+        }
+        var arguments = call.arguments;
+        if (arguments is Map && arguments['sql'] != null) {
+          statements.add(arguments['sql']);
         }
         return null;
       });
@@ -93,88 +101,65 @@ void main() {
       return openArguments.last;
     }
 
-    test('androidWalEnabled', () async {
+    test('OpenDatabaseOptionsSqflitePlugin', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      var walFactory = databaseFactorySqflitePluginWithDefaultOpenOptions(
-        const DefaultOpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true),
-      );
-      expect(walFactory, isNot(same(factory)));
-      // Without options, with options.
-      expect(await openCloseArguments(walFactory, 'wal_true.db'), {
-        'path': dbPath('wal_true.db'),
-        'singleInstance': true,
-        'androidWalEnabled': true,
-      });
-      expect(
-        await openCloseArguments(
-          walFactory,
-          'wal_true_not_single.db',
-          options: OpenDatabaseOptions(singleInstance: false),
-        ),
-        {
-          'path': dbPath('wal_true_not_single.db'),
-          'singleInstance': false,
-          'androidWalEnabled': true,
-        },
-      );
-      // Explicitly off, whatever the manifest.
-      expect(
-        await openCloseArguments(
-          databaseFactorySqflitePluginWithDefaultOpenOptions(
-            const DefaultOpenDatabaseOptionsSqflitePlugin(
-              androidWalEnabled: false,
+      for (var enabled in [true, false]) {
+        expect(
+          await openCloseArguments(
+            factory,
+            'open_$enabled.db',
+            options: OpenDatabaseOptionsSqflitePlugin(
+              androidWalEnabled: enabled,
             ),
           ),
-          'wal_false.db',
-        ),
-        {
-          'path': dbPath('wal_false.db'),
-          'singleInstance': true,
-          'androidWalEnabled': false,
-        },
-      );
-      // Not sent for a read-only nor an in-memory database.
+          {
+            'androidWalEnabled': enabled,
+            'path': dbPath('open_$enabled.db'),
+            'singleInstance': true,
+          },
+        );
+      }
+      // Not set: nothing sent, as with OpenDatabaseOptions. The other
+      // options are the ones of OpenDatabaseOptions.
+      var calls = <String>[];
       expect(
         await openCloseArguments(
-          walFactory,
-          'wal_read_only.db',
-          options: OpenDatabaseOptions(readOnly: true),
+          factory,
+          'open_null.db',
+          options: OpenDatabaseOptionsSqflitePlugin(
+            readOnly: true,
+            singleInstance: false,
+            onConfigure: (db) => calls.add('onConfigure'),
+            onOpen: (db) => calls.add('onOpen'),
+          ),
         ),
         {
-          'path': dbPath('wal_read_only.db'),
+          'path': dbPath('open_null.db'),
           'readOnly': true,
-          'singleInstance': true,
+          'singleInstance': false,
         },
       );
-      expect(await openCloseArguments(walFactory, inMemoryDatabasePath), {
-        'path': inMemoryDatabasePath,
-        'singleInstance': false,
-      });
-      // Not sent by the plugin factory itself, the manifest decides.
-      expect(await openCloseArguments(factory, 'wal_default.db'), {
-        'path': dbPath('wal_default.db'),
-        'singleInstance': true,
-      });
-    });
+      expect(calls, ['onConfigure', 'onOpen']);
 
-    test('androidWalEnabled, Android only', () async {
-      var walFactory = databaseFactorySqflitePluginWithDefaultOpenOptions(
-        const DefaultOpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true),
-      );
+      // Android only.
       for (var platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
         debugDefaultTargetPlatformOverride = platform;
         expect(
-          await openCloseArguments(walFactory, 'wal_${platform.name}.db'),
-          {'path': dbPath('wal_${platform.name}.db'), 'singleInstance': true},
+          await openCloseArguments(
+            factory,
+            'open_${platform.name}.db',
+            options: OpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true),
+          ),
+          {'path': dbPath('open_${platform.name}.db'), 'singleInstance': true},
         );
       }
     });
 
-    test('onConfigure first, then the one of the open', () async {
+    test('DefaultOpenDatabaseOptionsSqflitePlugin', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       var order = <String>[];
       Database? configuredDb;
-      var configured = databaseFactorySqflitePluginWithDefaultOpenOptions(
+      var walFactory = factory.withDefaultOpenOptions(
         DefaultOpenDatabaseOptionsSqflitePlugin(
           androidWalEnabled: true,
           onConfigure: (db) {
@@ -183,76 +168,197 @@ void main() {
           },
         ),
       );
-      var db = await configured.openDatabase(
-        'on_configure.db',
-        options: OpenDatabaseOptions(onConfigure: (db) => order.add('open')),
+      expect(walFactory, isNot(same(factory)));
+      expect(await walFactory.getDatabasesPath(), dir.path);
+
+      // An open without options, then with its own: onConfigure first, the
+      // other options of the open are kept.
+      expect(await openCloseArguments(walFactory, 'default.db'), {
+        'androidWalEnabled': true,
+        'path': dbPath('default.db'),
+        'singleInstance': true,
+      });
+      expect(order, ['default']);
+      order.clear();
+      var db = await walFactory.openDatabase(
+        'default.db',
+        options: OpenDatabaseOptions(
+          singleInstance: false,
+          onConfigure: (db) => order.add('open'),
+        ),
       );
       expect(order, ['default', 'open']);
       expect(configuredDb, same(db));
       expect(openArguments.last, {
-        'path': dbPath('on_configure.db'),
-        'singleInstance': true,
         'androidWalEnabled': true,
+        'path': dbPath('default.db'),
+        'singleInstance': false,
       });
       await db.close();
 
-      // Alone: called for an open without options, nothing sent.
-      order.clear();
+      // The option of an open wins over the one of the factory.
       expect(
         await openCloseArguments(
-          databaseFactorySqflitePluginWithDefaultOpenOptions(
-            DefaultOpenDatabaseOptionsSqflitePlugin(
-              onConfigure: (db) => order.add('default'),
+          walFactory,
+          'default.db',
+          options: OpenDatabaseOptionsSqflitePlugin(androidWalEnabled: false),
+        ),
+        {
+          'androidWalEnabled': false,
+          'path': dbPath('default.db'),
+          'singleInstance': true,
+        },
+      );
+      // And so do default options given after: false whatever the manifest.
+      expect(
+        await openCloseArguments(
+          walFactory.withDefaultOpenOptions(
+            const DefaultOpenDatabaseOptionsSqflitePlugin(
+              androidWalEnabled: false,
             ),
           ),
-          'on_configure_only.db',
+          'default.db',
         ),
-        {'path': dbPath('on_configure_only.db'), 'singleInstance': true},
+        {
+          'androidWalEnabled': false,
+          'path': dbPath('default.db'),
+          'singleInstance': true,
+        },
       );
-      expect(order, ['default']);
-    });
+      // Not sent by the plugin factory itself.
+      expect(await openCloseArguments(factory, 'default.db'), {
+        'path': dbPath('default.db'),
+        'singleInstance': true,
+      });
 
-    test('an exception in onConfigure fails the open', () async {
-      var configured = databaseFactorySqflitePluginWithDefaultOpenOptions(
-        DefaultOpenDatabaseOptionsSqflitePlugin(
-          onConfigure: (db) => throw StateError('onConfigure'),
-        ),
-      );
+      // An exception in onConfigure fails the open.
       await expectLater(
-        () => configured.openDatabase('on_configure_error.db'),
+        () => factory
+            .withDefaultOpenOptions(
+              DefaultOpenDatabaseOptionsSqflitePlugin(
+                onConfigure: (db) => throw StateError('onConfigure'),
+              ),
+            )
+            .openDatabase('default_error.db'),
         throwsStateError,
       );
-    });
 
-    test('nothing to apply', () {
-      expect(
-        databaseFactorySqflitePluginWithDefaultOpenOptions(
-          const DefaultOpenDatabaseOptionsSqflitePlugin(),
-        ),
-        same(factory),
-      );
-    });
-
-    test('the databases of the plugin factory', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      var walFactory = databaseFactorySqflitePluginWithDefaultOpenOptions(
-        const DefaultOpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true),
-      );
-      expect(await walFactory.getDatabasesPath(), dir.path);
-      // A single instance per path: the one already open is returned, the
-      // options are not applied again.
-      var db = await factory.openDatabase('shared.db');
-      expect(await walFactory.openDatabase('shared.db'), same(db));
-      expect(openArguments, [
-        {'path': dbPath('shared.db'), 'singleInstance': true},
-      ]);
-      await db.close();
       expect(
         const DefaultOpenDatabaseOptionsSqflitePlugin(
           androidWalEnabled: true,
         ).toString(),
         'DefaultOpenDatabaseOptionsSqflitePlugin(androidWalEnabled: true)',
       );
+    });
+
+    test('DefaultOpenDatabaseOptionsSqflitePlugin, Android only', () async {
+      for (var platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+        debugDefaultTargetPlatformOverride = platform;
+        // Nothing to apply there.
+        expect(
+          factory.withDefaultOpenOptions(
+            const DefaultOpenDatabaseOptionsSqflitePlugin(
+              androidWalEnabled: true,
+            ),
+          ),
+          same(factory),
+        );
+        var configured = false;
+        expect(
+          await openCloseArguments(
+            factory.withDefaultOpenOptions(
+              DefaultOpenDatabaseOptionsSqflitePlugin(
+                androidWalEnabled: true,
+                onConfigure: (db) => configured = true,
+              ),
+            ),
+            'default_${platform.name}.db',
+          ),
+          {
+            'path': dbPath('default_${platform.name}.db'),
+            'singleInstance': true,
+          },
+        );
+        expect(configured, isTrue);
+      }
+      // Nothing set: the factory itself.
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(
+        factory.withDefaultOpenOptions(
+          const DefaultOpenDatabaseOptionsSqflitePlugin(),
+        ),
+        same(factory),
+      );
+    });
+
+    test('databaseFactorySqflitePluginWal', () async {
+      var walFactory = databaseFactorySqflitePluginWal;
+      expect(walFactory, isNot(same(factory)));
+      expect(databaseFactorySqflitePluginWal, same(walFactory));
+      expect(await walFactory.getDatabasesPath(), dir.path);
+
+      // Android: managed by Android, no pragma.
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(await openCloseArguments(walFactory, 'wal_factory_android.db'), {
+        'androidWalEnabled': true,
+        'path': dbPath('wal_factory_android.db'),
+        'singleInstance': true,
+      });
+      expect(statements, isEmpty);
+
+      // iOS, macOS: the pragma at each open, before the onConfigure of the
+      // open.
+      for (var platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+        debugDefaultTargetPlatformOverride = platform;
+        statements.clear();
+        var name = 'wal_factory_${platform.name}.db';
+        expect(
+          await openCloseArguments(
+            walFactory,
+            name,
+            options: OpenDatabaseOptions(
+              onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+            ),
+          ),
+          {'path': dbPath(name), 'singleInstance': true},
+        );
+        expect(statements, [
+          'PRAGMA journal_mode = WAL',
+          'PRAGMA foreign_keys = ON',
+        ]);
+        // Opened again: set again.
+        statements.clear();
+        await openCloseArguments(walFactory, name);
+        expect(statements, ['PRAGMA journal_mode = WAL']);
+
+        // Not for a read-only nor an in-memory database.
+        statements.clear();
+        expect(
+          await openCloseArguments(
+            walFactory,
+            name,
+            options: OpenDatabaseOptions(readOnly: true),
+          ),
+          {'path': dbPath(name), 'readOnly': true, 'singleInstance': true},
+        );
+        await openCloseArguments(walFactory, inMemoryDatabasePath);
+        expect(statements, isEmpty);
+      }
+    });
+
+    test('the databases of the plugin factory', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      // A single instance per path: the one already open is returned, the
+      // options are not applied again.
+      var db = await factory.openDatabase('shared.db');
+      expect(
+        await databaseFactorySqflitePluginWal.openDatabase('shared.db'),
+        same(db),
+      );
+      expect(openArguments, [
+        {'path': dbPath('shared.db'), 'singleInstance': true},
+      ]);
+      await db.close();
     });
   });
 

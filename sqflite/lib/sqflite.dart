@@ -43,7 +43,8 @@ export 'sqlite_api.dart';
 export 'src/factory_default_open_options.dart'
     show
         DefaultOpenDatabaseOptionsSqflitePlugin,
-        databaseFactorySqflitePluginWithDefaultOpenOptions;
+        OpenDatabaseOptionsSqflitePlugin,
+        databaseFactorySqflitePluginWal;
 export 'src/factory_impl.dart' show databaseFactorySqflitePlugin;
 export 'src/sqflite_darwin.dart' show SqfliteDarwin;
 export 'src/sqflite_plugin.dart' show SqflitePlugin;
