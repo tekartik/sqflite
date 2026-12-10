@@ -1,0 +1,249 @@
+import 'dart:typed_data';
+
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common/sqlite_api.dart';
+import 'package:sqflite_common/src/open_options.dart';
+import 'package:test/test.dart';
+
+class _FakeDatabase implements Database {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeDatabaseFactory implements DatabaseFactory {
+  /// Recorded calls.
+  final calls = <String>[];
+
+  /// The options of the last open.
+  OpenDatabaseOptions? lastOptions;
+
+  String databasesPath = p.normalize('/databases');
+
+  @override
+  Future<bool> databaseExists(String path) async {
+    calls.add('exists $path');
+    return true;
+  }
+
+  @override
+  Future<void> deleteDatabase(String path) async {
+    calls.add('delete $path');
+  }
+
+  @override
+  Future<String> getDatabasesPath() async => databasesPath;
+
+  /// Opens as a factory does: `onConfigure` is called with the database.
+  @override
+  Future<Database> openDatabase(
+    String path, {
+    OpenDatabaseOptions? options,
+  }) async {
+    calls.add('open $path');
+    lastOptions = options;
+    var db = _FakeDatabase();
+    await options?.onConfigure?.call(db);
+    return db;
+  }
+
+  @override
+  Future<Uint8List> readDatabaseBytes(String path) async {
+    calls.add('read $path');
+    return Uint8List(0);
+  }
+
+  @override
+  Future<void> setDatabasesPath(String path) async {
+    databasesPath = path;
+  }
+
+  @override
+  Future<void> writeDatabaseBytes(String path, Uint8List bytes) async {
+    calls.add('write $path');
+  }
+
+  @override
+  String toString() => 'fake';
+}
+
+void main() {
+  group('database_factory_default_open_options', () {
+    test('onConfigure first, then the one of the open', () async {
+      var factory = _FakeDatabaseFactory();
+      var order = <String>[];
+      Database? configuredDb;
+      var configured = factory.withDefaultOpenOptions(
+        DefaultOpenDatabaseOptions(
+          onConfigure: (db) async {
+            // Still first when it is slow.
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+            configuredDb = db;
+            order.add('default');
+          },
+        ),
+      );
+      var db = await configured.openDatabase(
+        'test.db',
+        options: OpenDatabaseOptions(
+          onConfigure: (db) {
+            order.add('open');
+          },
+        ),
+      );
+      expect(order, ['default', 'open']);
+      expect(configuredDb, same(db));
+      expect(factory.calls, ['open test.db']);
+    });
+
+    test('open without options', () async {
+      var factory = _FakeDatabaseFactory();
+      var count = 0;
+      var configured = factory.withDefaultOpenOptions(
+        DefaultOpenDatabaseOptions(onConfigure: (db) => count++),
+      );
+      await configured.openDatabase('test.db');
+      expect(count, 1);
+      // The options of a plain open.
+      var options = factory.lastOptions!;
+      var plainOptions = OpenDatabaseOptions();
+      expect(options, isA<SqfliteOpenDatabaseOptions>());
+      expect(options.version, isNull);
+      expect(options.readOnly, plainOptions.readOnly);
+      expect(options.singleInstance, plainOptions.singleInstance);
+      expect(
+        (options as SqfliteOpenDatabaseOptions).rollbackActiveTransactionOnOpen,
+        (plainOptions as SqfliteOpenDatabaseOptions)
+            .rollbackActiveTransactionOnOpen,
+      );
+
+      await configured.openDatabase('test.db');
+      expect(count, 2);
+    });
+
+    test('the other options of the open are kept', () async {
+      var factory = _FakeDatabaseFactory();
+      var configured = factory.withDefaultOpenOptions(
+        DefaultOpenDatabaseOptions(onConfigure: (db) {}),
+      );
+      void onCreate(Database db, int version) {}
+      void onUpgrade(Database db, int oldVersion, int newVersion) {}
+      void onDowngrade(Database db, int oldVersion, int newVersion) {}
+      void onOpen(Database db) {}
+      for (var flag in [true, false]) {
+        await configured.openDatabase(
+          'test.db',
+          options: OpenDatabaseOptions(
+            version: 3,
+            onCreate: onCreate,
+            onUpgrade: onUpgrade,
+            onDowngrade: onDowngrade,
+            onOpen: onOpen,
+            readOnly: flag,
+            singleInstance: flag,
+            rollbackActiveTransactionOnOpen: flag,
+          ),
+        );
+        var options = factory.lastOptions!;
+        expect(options, isA<SqfliteOpenDatabaseOptions>());
+        expect(options.version, 3);
+        expect(options.onCreate, onCreate);
+        expect(options.onUpgrade, onUpgrade);
+        expect(options.onDowngrade, onDowngrade);
+        expect(options.onOpen, onOpen);
+        expect(options.readOnly, flag);
+        expect(options.singleInstance, flag);
+        expect(
+          (options as SqfliteOpenDatabaseOptions)
+              .rollbackActiveTransactionOnOpen,
+          flag,
+        );
+      }
+    });
+
+    test('added up, the first given first', () async {
+      var factory = _FakeDatabaseFactory();
+      var order = <String>[];
+      var configured = factory
+          .withDefaultOpenOptions(
+            DefaultOpenDatabaseOptions(onConfigure: (db) => order.add('a')),
+          )
+          .withDefaultOpenOptions(
+            DefaultOpenDatabaseOptions(onConfigure: (db) => order.add('b')),
+          );
+      await configured.openDatabase(
+        'test.db',
+        options: OpenDatabaseOptions(onConfigure: (db) => order.add('open')),
+      );
+      expect(order, ['a', 'b', 'open']);
+    });
+
+    test('an exception fails the open', () async {
+      var factory = _FakeDatabaseFactory();
+      var order = <String>[];
+      var configured = factory.withDefaultOpenOptions(
+        DefaultOpenDatabaseOptions(
+          onConfigure: (db) => throw StateError('onConfigure'),
+        ),
+      );
+      await expectLater(
+        () => configured.openDatabase(
+          'test.db',
+          options: OpenDatabaseOptions(onConfigure: (db) => order.add('open')),
+        ),
+        throwsStateError,
+      );
+      expect(order, isEmpty);
+    });
+
+    test('nothing to apply', () {
+      var factory = _FakeDatabaseFactory();
+      expect(
+        factory.withDefaultOpenOptions(const DefaultOpenDatabaseOptions()),
+        same(factory),
+      );
+    });
+
+    test('other calls', () async {
+      var factory = _FakeDatabaseFactory();
+      var configured = factory.withDefaultOpenOptions(
+        DefaultOpenDatabaseOptions(onConfigure: (db) {}),
+      );
+      expect(configured, isNot(same(factory)));
+      expect(await configured.getDatabasesPath(), factory.databasesPath);
+      await configured.setDatabasesPath(p.normalize('/other'));
+      expect(factory.databasesPath, p.normalize('/other'));
+      expect(await configured.getDatabasesPath(), p.normalize('/other'));
+      expect(await configured.databaseExists('test.db'), isTrue);
+      await configured.deleteDatabase('test.db');
+      await configured.writeDatabaseBytes('test.db', Uint8List(0));
+      await configured.readDatabaseBytes('test.db');
+      expect(factory.calls, [
+        'exists test.db',
+        'delete test.db',
+        'write test.db',
+        'read test.db',
+      ]);
+      expect(configured.toString(), 'defaultOpenOptions(fake)');
+    });
+
+    test('with a sandbox, in any order', () async {
+      var root = p.normalize('/sandbox');
+      for (var sandboxFirst in [true, false]) {
+        var factory = _FakeDatabaseFactory();
+        var count = 0;
+        var defaultOptions = DefaultOpenDatabaseOptions(
+          onConfigure: (db) => count++,
+        );
+        var configured = sandboxFirst
+            ? factory.sandbox(path: root).withDefaultOpenOptions(defaultOptions)
+            : factory
+                  .withDefaultOpenOptions(defaultOptions)
+                  .sandbox(path: root);
+        expect(await configured.getDatabasesPath(), root);
+        await configured.openDatabase('test.db');
+        expect(factory.calls, ['open ${p.join(root, 'test.db')}']);
+        expect(count, 1);
+      }
+    });
+  });
+}

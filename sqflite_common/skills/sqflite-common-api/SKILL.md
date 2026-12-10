@@ -9,7 +9,9 @@ description: >-
   from package:sqflite_common/sqlite_api.dart, the global databaseFactory /
   openDatabase from sqflite_common/sqflite.dart, sql.dart escapeName,
   utils/utils.dart firstIntValue, sqflite_logger.dart
-  SqfliteDatabaseFactoryLogger, sandbox(), SqfliteSqlCommand, queryIterate.
+  SqfliteDatabaseFactoryLogger, sandbox(), withDefaultOpenOptions() (an
+  onConfigure for every open of a factory: WAL, encryption key, pragmas),
+  SqfliteSqlCommand, queryIterate.
 ---
 
 # sqflite_common: the pure-Dart sqflite API
@@ -65,6 +67,8 @@ class NoteStore {
   `SqfliteDatabaseExt` (`setJournalMode`),
   `SqfliteDatabaseExecutorIterateExt` (`queryIterate`, `rawQueryIterate`),
   `SqfliteDatabaseFactorySandboxExtension` (`sandbox`),
+  `SqfliteDatabaseFactoryDefaultOpenOptionsExtension`
+  (`withDefaultOpenOptions`) + `DefaultOpenDatabaseOptions`,
   `SqfliteSqlCommand` + `SqfliteSqlCommandExecutorExt`, `sqfliteLogLevel*`
   constants. Use this import in libraries.
 * `package:sqflite_common/sqflite.dart`: everything above plus the global
@@ -125,6 +129,19 @@ class NoteStore {
   `root` (relative paths resolved under it, absolute paths must be inside,
   `getDatabasesPath()` returns `root`); it works over any implementation and
   is never nested twice.
+* `factory.withDefaultOpenOptions(DefaultOpenDatabaseOptions(onConfigure:
+  ...))` (since 2.5.18) returns a `DatabaseFactory` whose `onConfigure` runs
+  first at every open, before the `onConfigure` of the open: pass it to a
+  package opening its own databases (idb_sqflite, sembast_sqflite) to set
+  the journal mode (`db.setJournalMode('WAL')`), an encryption key (`PRAGMA
+  key`, first statement) or other pragmas. Only `onConfigure` exists: the
+  version and the schema callbacks belong to each open. It works over any
+  implementation and with `sandbox()` in any order, calls add up (first
+  given first), and the result cannot be set as the global
+  `databaseFactory`. A database already open (single instance per path) is
+  not configured again, and the callback also runs for a read-only open,
+  where `setJournalMode('WAL')` throws unless the file is already in WAL
+  mode.
 
 ### Statements, transactions, batches (shared semantics)
 
@@ -251,6 +268,21 @@ Future<Database> openUserDb(DatabaseFactory factory, String userRoot) async {
   // Relative to userRoot; '/etc/x.db' would throw ArgumentError.
   return userFactory.openDatabase('cache.db');
 }
+```
+
+### WAL (or any pragma) for every database of a factory
+
+```dart
+import 'package:sqflite_common/sqlite_api.dart';
+
+/// [factory] with WAL set at each open, also for the packages opening their
+/// databases on it with their own options.
+DatabaseFactory walFactory(DatabaseFactory factory) =>
+    factory.withDefaultOpenOptions(
+      DefaultOpenDatabaseOptions(
+        onConfigure: (db) => db.setJournalMode('WAL'),
+      ),
+    );
 ```
 
 ### Logging every statement of any factory

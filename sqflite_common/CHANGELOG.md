@@ -1,3 +1,11 @@
+## 2.5.18
+
+* Add `withDefaultOpenOptions()` extension method on `DatabaseFactory` and
+  `DefaultOpenDatabaseOptions`: a factory whose databases are all configured
+  by an `onConfigure` called first at each open, before the one of the open
+  (journal mode, encryption key, pragmas), for any implementation and any
+  package opening its databases on it
+
 ## 2.5.17
 
 * Fix a transaction whose COMMIT failed never completing on dart2wasm (web
