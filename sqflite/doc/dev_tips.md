@@ -232,6 +232,14 @@ package that opens its own databases (idb_sqflite, sembast_sqflite) gets both
 when given this factory. These factories share the databases of the factory
 they come from: a database already open is returned as is.
 
+Both can be the global `databaseFactory` (`sqflite` 2.4.7-2), so that the
+global `openDatabase()` and the packages using it open in WAL mode too. Set
+it in `main()`, before any database is opened:
+
+```dart
+databaseFactory = databaseFactorySqflitePluginWal;
+```
+
 For one database, the same option is in the options of the open:
 
 ```dart

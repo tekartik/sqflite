@@ -1,4 +1,4 @@
-## 2.4.7-1
+## 2.4.7-2
 
 * `OpenDatabaseOptionsSqflitePlugin` and `DefaultOpenDatabaseOptionsSqflitePlugin`:
   `androidWalEnabled`, write-ahead logging (WAL) managed by Android without the
@@ -6,7 +6,7 @@
   `withDefaultOpenOptions()`, for every database of a factory (with an `onConfigure`)
 * `databaseFactorySqflitePluginWal`: the plugin factory opening its databases in WAL mode
   (managed by Android, `PRAGMA journal_mode = WAL` at each open on iOS and macOS)
-* Requires sqflite_android 2.4.7-1 and sqflite_common 2.5.18-1
+* Requires sqflite_android 2.4.7-1 and sqflite_common 2.5.18-2
 
 ## 2.4.6
 

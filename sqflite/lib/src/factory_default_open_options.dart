@@ -227,7 +227,13 @@ final DatabaseFactory _databaseFactorySqflitePluginWal =
 /// It shares the databases of [databaseFactorySqflitePlugin]: a database is
 /// a single instance per path by default, and one already open is returned
 /// as is, its journal mode unchanged. Use this factory only for the
-/// databases it configures. It cannot be set as the global
-/// `databaseFactory`.
+/// databases it configures.
+///
+/// It can be the global `databaseFactory`, the one `openDatabase()` uses
+/// (set it in `main()`, before any database is opened):
+///
+/// ```dart
+/// databaseFactory = databaseFactorySqflitePluginWal;
+/// ```
 DatabaseFactory get databaseFactorySqflitePluginWal =>
     _databaseFactorySqflitePluginWal;

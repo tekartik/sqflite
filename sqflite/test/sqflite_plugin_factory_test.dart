@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common/sqflite_logger.dart';
 // ignore: implementation_imports
 import 'package:sqflite_common/src/utils.dart' as impl;
 
@@ -343,6 +344,38 @@ void main() {
         );
         await openCloseArguments(walFactory, inMemoryDatabasePath);
         expect(statements, isEmpty);
+      }
+    });
+
+    test('databaseFactorySqflitePluginWal as the global factory', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      var previous = databaseFactoryOrNull;
+      try {
+        databaseFactoryOrNull = databaseFactorySqflitePluginWal;
+        // The global open.
+        var db = await openDatabase(dbPath('wal_global.db'));
+        await db.close();
+        expect(openArguments.last, {
+          'androidWalEnabled': true,
+          'path': dbPath('wal_global.db'),
+          'singleInstance': true,
+        });
+
+        // A logger built on it keeps the mode.
+        // ignore: experimental_member_use
+        databaseFactoryOrNull = SqfliteDatabaseFactoryLogger(
+          databaseFactorySqflitePluginWal,
+          options: SqfliteLoggerOptions(log: (event) {}),
+        );
+        db = await openDatabase(dbPath('wal_global_logger.db'));
+        await db.close();
+        expect(openArguments.last, {
+          'androidWalEnabled': true,
+          'path': dbPath('wal_global_logger.db'),
+          'singleInstance': true,
+        });
+      } finally {
+        databaseFactoryOrNull = previous;
       }
     });
 
