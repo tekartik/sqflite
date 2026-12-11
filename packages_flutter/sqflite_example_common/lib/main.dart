@@ -9,6 +9,7 @@ import 'package:sqflite_example_common/exp_test_page.dart';
 import 'package:sqflite_example_common/manual_test_page.dart';
 import 'package:sqflite_example_common/src/dev_utils.dart';
 
+import 'factory_choice_page.dart';
 import 'io_test_page.dart';
 import 'model/main_item.dart';
 import 'open_test_page.dart';
@@ -17,6 +18,8 @@ import 'slow_test_page.dart';
 import 'src/main_item_widget.dart';
 import 'todo_test_page.dart';
 import 'type_test_page.dart';
+export 'factory_choice_page.dart'
+    show ExampleFactoryChoice, ExampleFactoryChoicePage;
 export 'utils.dart' show supportsCompatMode;
 
 /// Example app main entry point, exported for external application
@@ -28,10 +31,42 @@ void mainExampleApp() {
   runApp(const SqfliteExampleApp());
 }
 
+/// Example app main entry point, starting with the choice of the database
+/// factory the tests run on.
+///
+/// The first page lists [choices]. The one picked becomes the global
+/// `databaseFactory`, which every test page uses, then the home page of the
+/// example opens, the name of the factory in its title. Going back to the
+/// first page allows picking another one.
+///
+/// ```dart
+/// mainExampleAppWithFactoryChoices([
+///   ExampleFactoryChoice(
+///     title: 'ffi',
+///     factory: () => databaseFactoryFfi,
+///   ),
+///   ExampleFactoryChoice(
+///     title: 'ffi WAL',
+///     factory: () => databaseFactoryFfiWal,
+///   ),
+/// ]);
+/// ```
+void mainExampleAppWithFactoryChoices(List<ExampleFactoryChoice> choices) {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(SqfliteExampleApp(factoryChoices: choices));
+}
+
 /// Sqflite test app
 class SqfliteExampleApp extends StatefulWidget {
   /// test app.
-  const SqfliteExampleApp({super.key});
+  ///
+  /// With [factoryChoices], the app starts with the choice of the database
+  /// factory, see [mainExampleAppWithFactoryChoices]. Without, it runs on the
+  /// global `databaseFactory` as it is.
+  const SqfliteExampleApp({super.key, this.factoryChoices});
+
+  /// The database factories to choose from on the first page, null for none.
+  final List<ExampleFactoryChoice>? factoryChoices;
   // This widget is the root of your application.
 
   @override
@@ -107,7 +142,15 @@ class _SqfliteExampleAppState extends State<SqfliteExampleApp> {
         // is not restarted.
         primarySwatch: Colors.blue,
       ),
-      home: MyHomePage(title: 'Sqflite Demo Home Page'),
+      home: widget.factoryChoices == null
+          ? MyHomePage(title: 'Sqflite Demo Home Page')
+          : ExampleFactoryChoicePage(
+              choices: widget.factoryChoices!,
+              homeBuilder: (context, choice) => MyHomePage(
+                title: 'Sqflite Demo Home Page',
+                factoryName: choice.title,
+              ),
+            ),
       routes: routes,
     );
   }
@@ -116,7 +159,10 @@ class _SqfliteExampleAppState extends State<SqfliteExampleApp> {
 /// App home menu page.
 class MyHomePage extends StatefulWidget {
   /// App home menu page.
-  MyHomePage({super.key, this.title}) {
+  ///
+  /// [factoryName], when given, is shown in the title: the database factory
+  /// the tests run on.
+  MyHomePage({super.key, this.title, this.factoryName}) {
     _items.add(
       MainItem('Raw tests', 'Raw SQLite operations', route: testRawRoute),
     );
@@ -189,6 +235,10 @@ class MyHomePage extends StatefulWidget {
   /// Page title.
   final String? title;
 
+  /// The name of the database factory in use, shown in the title, null for
+  /// none.
+  final String? factoryName;
+
   @override
   // ignore: library_private_types_in_public_api
   _MyHomePageState createState() => _MyHomePageState();
@@ -234,8 +284,13 @@ class _MyHomePageState extends State<MyHomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Center(
-          child: Text('Sqflite demo', textAlign: TextAlign.center),
+        title: Center(
+          child: Text(
+            widget.factoryName == null
+                ? 'Sqflite demo'
+                : 'Sqflite demo: ${widget.factoryName}',
+            textAlign: TextAlign.center,
+          ),
         ),
       ),
       body: ListView.builder(itemBuilder: _itemBuilder, itemCount: _itemCount),

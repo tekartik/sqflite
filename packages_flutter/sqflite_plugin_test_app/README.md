@@ -6,6 +6,18 @@ without ffi (the ffi twin is `sqflite_ffi_test_app`).
 The platform folders are generated and git ignored, the tool scripts create
 them (`dart run tool/flutter_create.dart`).
 
+## The example app
+
+`flutter run` (`lib/main.dart`) starts the sqflite example app
+(`sqflite_example_common`) with the choice of the factory its test pages run
+on, as the global `databaseFactory`:
+
+- `sqflite plugin`: `databaseFactorySqflitePlugin`, the default,
+- `sqflite plugin WAL`: `databaseFactorySqflitePluginWal`, write-ahead
+  logging managed by Android, set at each open on iOS and macOS.
+
+Going back to the first page allows picking the other one.
+
 The device is `SQFLITE_TEST_DEVICE_ID` when set (`ds env var set
 SQFLITE_TEST_DEVICE_ID emulator-5554`), the only phone, emulator or simulator
 connected, or the one picked in the list.

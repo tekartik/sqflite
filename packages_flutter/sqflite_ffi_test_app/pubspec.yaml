@@ -13,6 +13,7 @@ dependencies:
   cupertino_icons: ">=1.0.9"
   path:
   sqflite_ffi: ">=0.1.0"
+  sqflite_common: ">=2.5.18-2"
   sqflite_example_common:
     git:
       url: https://github.com/tekartik/sqflite

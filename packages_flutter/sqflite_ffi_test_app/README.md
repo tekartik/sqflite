@@ -19,6 +19,18 @@ flutter test
 flutter run
 ```
 
+The app starts with the choice of the factory the test pages run on, as the
+global `databaseFactory` (`lib/factory_choices.dart`):
+
+- `sqflite_ffi`: `sqfliteDatabaseFactoryFfi`, the default,
+- `sqflite_ffi WAL`: the same factory with default open options
+  (`withDefaultOpenOptions`), `PRAGMA journal_mode = WAL` at each open.
+
+Going back to the first page allows picking the other one. Two example
+tests fail on the WAL choice, by design of the mode: `Open non sqlite file`
+(the pragma reads the file at the open) and `auto_vacuum and wal` (the
+journal mode is already set when the test sets `auto_vacuum`).
+
 ## Running sqflite_common_test on a device
 
 The device is `SQFLITE_TEST_DEVICE_ID` when set (`ds env var set
