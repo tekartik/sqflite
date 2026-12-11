@@ -1,4 +1,4 @@
-## 2.4.4
+## 2.4.4+1
 
 * `readDatabaseBytes()` / `writeDatabaseBytes()` of the method channel
   factory resolve a relative path in the databases path, as `openDatabase()`
