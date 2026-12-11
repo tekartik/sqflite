@@ -21,6 +21,11 @@ class SqfliteFfiAsyncTestContext extends SqfliteLocalTestContext {
 
   @override
   bool get supportsConcurrentRead => true;
+
+  /// sqlite_async runs every statement in a transaction, where SQLite
+  /// ignores `PRAGMA foreign_keys = ON`.
+  @override
+  bool get supportsForeignKeysPragma => false;
 }
 
 var ffiAsyncTestContext = SqfliteFfiAsyncTestContext();

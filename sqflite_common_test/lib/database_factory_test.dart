@@ -258,10 +258,13 @@ void run(SqfliteTestContext context) {
             )).first.values.first;
             expect(journalMode.toString().toLowerCase(), 'wal');
           }
-          expect(
-            (await db.rawQuery('PRAGMA foreign_keys')).first.values.first,
-            1,
-          );
+          // The setting of the open is applied too.
+          if (context.supportsForeignKeysPragma) {
+            expect(
+              (await db.rawQuery('PRAGMA foreign_keys')).first.values.first,
+              1,
+            );
+          }
         } finally {
           await db.close();
         }

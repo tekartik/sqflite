@@ -76,6 +76,13 @@ abstract class SqfliteTestContext {
   /// True if the same database can be opened multiple times
   /// (`singleInstance: false`). Not supported on the web.
   bool get supportsMultipleInstances;
+
+  /// True if `PRAGMA foreign_keys = ON`, executed in `onConfigure`, turns
+  /// foreign keys on.
+  ///
+  /// Not with sqlite_async (`sqflite_common_ffi_async`): it runs every
+  /// statement in a transaction, where SQLite ignores this pragma.
+  bool get supportsForeignKeysPragma;
 }
 
 /// sqflite test context mixin.
@@ -93,6 +100,9 @@ mixin SqfliteTestContextMixin implements SqfliteTestContext {
   /// Multiple connections to the same database are not supported on the web.
   @override
   bool get supportsMultipleInstances => !isWeb;
+
+  @override
+  bool get supportsForeignKeysPragma => true;
 
   /// FFI implementation is strict
   @override
