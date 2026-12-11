@@ -1,4 +1,4 @@
-## 2.5.18-3
+## 2.5.18
 
 * `deleteDatabase` never deletes a directory: an empty path or the databases folder itself is
   refused with an `ArgumentError` (with ffi, `deleteDatabase('')` deleted the whole databases
@@ -11,9 +11,6 @@
   `deleteDatabase` before a restore), `onCreate` runs when the database has no version yet, a
   downgrade without `onDowngrade` saves the lower version, one statement per `execute`,
   `readTransaction`, result codes, logger output, `auto_vacuum` before WAL in the skill
-
-## 2.5.18-2
-
 * Add `withDefaultOpenOptions()` extension method on `DatabaseFactory` and
   `DefaultOpenDatabaseOptions`: a factory whose databases are all configured
   by an `onConfigure` called first at each open, before the one of the open
