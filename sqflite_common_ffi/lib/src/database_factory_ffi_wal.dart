@@ -3,6 +3,10 @@ import 'dart:typed_data';
 
 import 'package:sqflite_common/sqlite_api.dart';
 // ignore: implementation_imports
+import 'package:sqflite_common/src/database.dart';
+// ignore: implementation_imports
+import 'package:sqflite_common/src/factory.dart';
+// ignore: implementation_imports
 import 'package:sqflite_common/src/open_options.dart';
 // ignore: implementation_imports
 import 'package:sqflite_common/src/path_utils.dart';
@@ -10,12 +14,20 @@ import 'package:sqflite_common/src/path_utils.dart';
 /// A factory opening the databases of [delegate] in write-ahead logging
 /// (WAL) mode: `PRAGMA journal_mode = WAL` at each open, before the
 /// `onConfigure` of the open, the other calls being those of [delegate].
-class DatabaseFactoryFfiWal implements DatabaseFactory {
+///
+/// A factory of sqflite as [delegate] is, so that it can be the global
+/// `databaseFactory`: the databases are created by [delegate], whose
+/// internal calls are forwarded as is.
+class DatabaseFactoryFfiWal implements SqfliteDatabaseFactory {
   /// The databases of [delegate], in write-ahead logging mode.
   DatabaseFactoryFfiWal({required this.delegate});
 
+  /// The databases of [factory], an ffi factory, in write-ahead logging mode.
+  DatabaseFactoryFfiWal.of(DatabaseFactory factory)
+    : delegate = factory as SqfliteDatabaseFactory;
+
   /// The wrapped factory.
-  final DatabaseFactory delegate;
+  final SqfliteDatabaseFactory delegate;
 
   @override
   Future<Database> openDatabase(String path, {OpenDatabaseOptions? options}) {
@@ -67,6 +79,28 @@ class DatabaseFactoryFfiWal implements DatabaseFactory {
   @override
   Future<Uint8List> readDatabaseBytes(String path) =>
       delegate.readDatabaseBytes(path);
+
+  @override
+  Future<T> invokeMethod<T>(String method, [Object? arguments]) =>
+      delegate.invokeMethod<T>(method, arguments);
+
+  @override
+  Future<T> wrapDatabaseException<T>(Future<T> Function() action) =>
+      delegate.wrapDatabaseException<T>(action);
+
+  @override
+  SqfliteDatabase newDatabase(
+    SqfliteDatabaseOpenHelper openHelper,
+    String path,
+  ) => delegate.newDatabase(openHelper, path);
+
+  @override
+  void removeDatabaseOpenHelper(String path) =>
+      delegate.removeDatabaseOpenHelper(path);
+
+  @override
+  Future<void> closeDatabase(SqfliteDatabase database) =>
+      delegate.closeDatabase(database);
 
   @override
   String toString() => 'wal($delegate)';

@@ -52,8 +52,8 @@ DatabaseFactory get databaseFactoryFfi => databaseFactoryFfiImpl;
 DatabaseFactory get databaseFactoryFfiNoIsolate =>
     databaseFactoryFfiNoIsolateImpl;
 
-final DatabaseFactory _databaseFactoryFfiWal = DatabaseFactoryFfiWal(
-  delegate: databaseFactoryFfi,
+final DatabaseFactory _databaseFactoryFfiWal = DatabaseFactoryFfiWal.of(
+  databaseFactoryFfi,
 );
 
 /// [databaseFactoryFfi] opening its databases in write-ahead logging (WAL)
@@ -70,10 +70,18 @@ final DatabaseFactory _databaseFactoryFfiWal = DatabaseFactoryFfiWal(
 /// var db = await databaseFactoryFfiWal.openDatabase(path);
 /// ```
 ///
+/// It can be the global `databaseFactory`, the one `openDatabase()` uses:
+///
+/// ```dart
+/// sqfliteFfiInit();
+/// databaseFactory = databaseFactoryFfiWal;
+/// ```
+///
 /// It shares the databases of [databaseFactoryFfi]: a database is a single
 /// instance per path by default, and one already open is returned as is, its
 /// journal mode unchanged. Use this factory only for the databases it
-/// configures. It cannot be set as the global `databaseFactory`.
+/// configures. A logger wrapper built on it (`debugQuickLoggerWrapper()`)
+/// opens the databases without this mode.
 ///
 /// Write-ahead logging needs every process using the file on the same
 /// machine (no network file system).

@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' show join;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 import 'package:test/test.dart';
 
 void main() {
@@ -146,6 +147,22 @@ void main() {
     });
     Future<Object?> journalMode(Database db) async =>
         (await db.rawQuery('PRAGMA journal_mode')).first.values.first;
+
+    test('as the global factory', () async {
+      var path = join(dir.path, 'global.db');
+      var previous = ffi.databaseFactoryOrNull;
+      try {
+        ffi.databaseFactoryOrNull = databaseFactoryFfiWal;
+        // The global open.
+        var db = await ffi.openDatabase(path);
+        expect(await journalMode(db), 'wal');
+        await db.close();
+        await ffi.deleteDatabase(path);
+        expect(File(path).existsSync(), isFalse);
+      } finally {
+        ffi.databaseFactoryOrNull = previous;
+      }
+    });
 
     test('wal', () async {
       var path = join(dir.path, 'wal.db');

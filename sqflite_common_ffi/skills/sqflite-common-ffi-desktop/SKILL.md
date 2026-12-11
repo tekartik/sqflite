@@ -74,8 +74,9 @@ skills (`sqflite-open-database`, `sqflite-crud-and-transactions`,
   `onConfigure` of the open, not for a read-only nor an in-memory database.
   Give it to a package opening its own databases (idb_sqflite,
   sembast_sqflite). It shares the databases of `databaseFactoryFfi` (one
-  already open is returned as is) and cannot be set as the global
-  `databaseFactory`. It throws `UnimplementedError` on the web.
+  already open is returned as is) and can be set as the global
+  `databaseFactory` (since 2.4.8-2; a logger wrapper built on it opens
+  without the mode). It throws `UnimplementedError` on the web.
 * `databaseFactoryFfiNoIsolate` runs SQLite synchronously in the calling
   isolate. Use it inside a background isolate you already own
   (`Isolate.run`, `compute`) or in Flutter widget tests. In the main isolate of
