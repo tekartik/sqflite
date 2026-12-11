@@ -136,9 +136,11 @@ class NoteStore {
   the journal mode (`db.setJournalMode('WAL')`), an encryption key (`PRAGMA
   key`, first statement) or other pragmas. Only `onConfigure` exists: the
   version and the schema callbacks belong to each open. It works over any
-  implementation and with `sandbox()` in any order, calls add up (first
-  given first), and the result cannot be set as the global
-  `databaseFactory`. A database already open (single instance per path) is
+  implementation and with `sandbox()` in any order, and calls add up (first
+  given first). Over a factory of sqflite itself (the plugin, ffi, the web
+  one, not a sandbox) the result can be set as the global `databaseFactory`
+  (since 2.5.18-2), and a logger wrapper built on it keeps the default
+  options. A database already open (single instance per path) is
   not configured again, and the callback also runs for a read-only open,
   where `setJournalMode('WAL')` throws unless the file is already in WAL
   mode.

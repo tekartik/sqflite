@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:sqflite_common/sqlite_api.dart';
+import 'package:sqflite_common/src/database.dart';
+import 'package:sqflite_common/src/factory.dart';
 import 'package:sqflite_common/src/open_options.dart';
 
 /// Open options a factory applies to every database it opens, see
@@ -67,11 +69,29 @@ extension SqfliteDatabaseFactoryDefaultOpenOptionsExtension on DatabaseFactory {
   /// factory only for the databases it configures.
   ///
   /// Works with any [DatabaseFactory] implementation (sqflite, ffi, web) and
-  /// with `sandbox()`, in any order. The returned factory cannot be set as
-  /// the global `databaseFactory`.
+  /// with `sandbox()`, in any order.
+  ///
+  /// Over a factory of sqflite itself (the plugin, ffi, the web one, not a
+  /// sandbox), the returned factory can be the global `databaseFactory`,
+  /// the one `openDatabase()` uses:
+  ///
+  /// ```dart
+  /// databaseFactory = databaseFactoryFfi.withDefaultOpenOptions(
+  ///   DefaultOpenDatabaseOptions(
+  ///     onConfigure: (db) => db.setJournalMode('WAL'),
+  ///   ),
+  /// );
+  /// ```
   DatabaseFactory withDefaultOpenOptions(DefaultOpenDatabaseOptions options) {
     if (options.onConfigure == null && _extraOpenArguments(options) == null) {
       return this;
+    }
+    var delegate = this;
+    if (delegate is SqfliteDatabaseFactory) {
+      return _SqfliteDatabaseFactoryDefaultOpenOptionsImpl(
+        delegate: delegate,
+        defaultOptions: options,
+      );
     }
     return _SqfliteDatabaseFactoryDefaultOpenOptions(
       delegate: this,
@@ -164,4 +184,56 @@ class _SqfliteDatabaseFactoryDefaultOpenOptions implements DatabaseFactory {
 
   @override
   String toString() => 'defaultOpenOptions($delegate)';
+}
+
+/// Over a factory of sqflite: one too, so that it can be the global
+/// `databaseFactory` (and be given to what expects one, such as the logger).
+///
+/// The databases are those of [delegate], created by it: its internal calls
+/// are forwarded as is.
+class _SqfliteDatabaseFactoryDefaultOpenOptionsImpl
+    extends _SqfliteDatabaseFactoryDefaultOpenOptions
+    implements SqfliteDatabaseFactory, SqfliteDatabaseFactoryOpenOptionsMapper {
+  _SqfliteDatabaseFactoryDefaultOpenOptionsImpl({
+    required SqfliteDatabaseFactory delegate,
+    required super.defaultOptions,
+  }) : _impl = delegate,
+       super(delegate: delegate);
+
+  /// The wrapped factory, as a factory of sqflite.
+  final SqfliteDatabaseFactory _impl;
+
+  @override
+  OpenDatabaseOptions mapOpenOptions(OpenDatabaseOptions? options) {
+    var mapped = _applyTo(options);
+    var impl = _impl;
+    // As an open does: the ones of the wrapped factory on top.
+    return impl is SqfliteDatabaseFactoryOpenOptionsMapper
+        ? (impl as SqfliteDatabaseFactoryOpenOptionsMapper).mapOpenOptions(
+            mapped,
+          )
+        : mapped;
+  }
+
+  @override
+  Future<T> invokeMethod<T>(String method, [Object? arguments]) =>
+      _impl.invokeMethod<T>(method, arguments);
+
+  @override
+  Future<T> wrapDatabaseException<T>(Future<T> Function() action) =>
+      _impl.wrapDatabaseException<T>(action);
+
+  @override
+  SqfliteDatabase newDatabase(
+    SqfliteDatabaseOpenHelper openHelper,
+    String path,
+  ) => _impl.newDatabase(openHelper, path);
+
+  @override
+  void removeDatabaseOpenHelper(String path) =>
+      _impl.removeDatabaseOpenHelper(path);
+
+  @override
+  Future<void> closeDatabase(SqfliteDatabase database) =>
+      _impl.closeDatabase(database);
 }

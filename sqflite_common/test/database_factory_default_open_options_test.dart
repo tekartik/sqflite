@@ -1,9 +1,16 @@
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
+import 'package:sqflite_common/sqflite.dart'
+    show databaseFactory, databaseFactoryOrNull, openDatabase;
 import 'package:sqflite_common/sqlite_api.dart';
+import 'package:sqflite_common/src/factory.dart';
+import 'package:sqflite_common/src/internals.dart';
+import 'package:sqflite_common/src/logger/sqflite_logger.dart';
 import 'package:sqflite_common/src/open_options.dart';
 import 'package:test/test.dart';
+
+import 'src_mixin_test.dart' show MockDatabaseFactory;
 
 class _FakeDatabase implements Database {
   @override
@@ -311,6 +318,126 @@ void main() {
         expect(factory.calls, ['open ${p.join(root, 'test.db')}']);
         expect(count, 1);
       }
+    });
+
+    group('over a factory of sqflite', () {
+      test('a factory of sqflite too', () async {
+        var mock = MockDatabaseFactory();
+        var configured = mock.withDefaultOpenOptions(
+          DefaultOpenDatabaseOptions(onConfigure: (db) {}),
+        );
+        expect(configured, isA<SqfliteDatabaseFactory>());
+        // Its internal calls are those of the factory.
+        try {
+          await configured.internalsInvokeMethod<Object?>('test', null);
+        } catch (_) {
+          // Not implemented by the mock.
+        }
+        expect(mock.methods, ['test']);
+
+        // Not over another implementation, nor over a sandbox.
+        expect(
+          _FakeDatabaseFactory().withDefaultOpenOptions(
+            DefaultOpenDatabaseOptions(onConfigure: (db) {}),
+          ),
+          isNot(isA<SqfliteDatabaseFactory>()),
+        );
+        expect(
+          mock
+              .sandbox(path: p.normalize('/sandbox'))
+              .withDefaultOpenOptions(
+                DefaultOpenDatabaseOptions(onConfigure: (db) {}),
+              ),
+          isNot(isA<SqfliteDatabaseFactory>()),
+        );
+      });
+
+      test('as the global factory', () async {
+        var mock = MockDatabaseFactory();
+        var order = <String>[];
+        var previous = databaseFactoryOrNull;
+        try {
+          databaseFactoryOrNull = mock.withDefaultOpenOptions(
+            DefaultOpenDatabaseOptions(
+              onConfigure: (db) => order.add('default'),
+            ),
+          );
+          expect(databaseFactory, isNot(same(mock)));
+          // The global open.
+          var db = await openDatabase(
+            'global.db',
+            onConfigure: (db) => order.add('open'),
+          );
+          expect(order, ['default', 'open']);
+          // A database of the factory, opened and closed by it.
+          var mockDb = mock.databases.values.single;
+          expect(db, same(mockDb));
+          expect(mockDb.methods, ['openDatabase']);
+          await db.close();
+          expect(mockDb.methods, ['openDatabase', 'closeDatabase']);
+        } finally {
+          databaseFactoryOrNull = previous;
+        }
+      });
+
+      test('with the logger, in any order', () async {
+        for (var loggerFirst in [true, false]) {
+          var mock = MockDatabaseFactory();
+          var order = <String>[];
+          var events = <SqfliteLoggerEvent>[];
+          var defaultOptions = DefaultOpenDatabaseOptions(
+            onConfigure: (db) => order.add('default'),
+          );
+          SqfliteDatabaseFactoryLogger logger(DatabaseFactory factory) =>
+              SqfliteDatabaseFactoryLogger(
+                factory,
+                options: SqfliteLoggerOptions(
+                  type: SqfliteDatabaseFactoryLoggerType.all,
+                  log: events.add,
+                ),
+              );
+          var configured = loggerFirst
+              ? logger(mock).withDefaultOpenOptions(defaultOptions)
+              : logger(mock.withDefaultOpenOptions(defaultOptions));
+          var db = await configured.openDatabase(
+            'logger.db',
+            options: OpenDatabaseOptions(
+              onConfigure: (db) => order.add('open'),
+            ),
+          );
+          expect(order, [
+            'default',
+            'open',
+          ], reason: 'loggerFirst $loggerFirst');
+          expect(
+            events.whereType<SqfliteLoggerDatabaseOpenEvent>(),
+            hasLength(1),
+          );
+          await db.close();
+        }
+      });
+
+      test('added up over the logger', () async {
+        var mock = MockDatabaseFactory();
+        var order = <String>[];
+        var configured = SqfliteDatabaseFactoryLogger(
+          mock
+              .withDefaultOpenOptions(
+                DefaultOpenDatabaseOptions(
+                  onConfigure: (db) => order.add('first'),
+                ),
+              )
+              .withDefaultOpenOptions(
+                DefaultOpenDatabaseOptions(
+                  onConfigure: (db) => order.add('second'),
+                ),
+              ),
+          options: SqfliteLoggerOptions(log: (event) {}),
+        );
+        var db = await configured.openDatabase('logger_added_up.db');
+        expect(order, ['first', 'second']);
+        await db.close();
+      });
     });
   });
 }

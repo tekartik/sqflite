@@ -37,3 +37,14 @@ abstract class SqfliteDatabaseFactory
   @override
   Future<bool> databaseExists(String path);
 }
+
+/// Internal. A factory of sqflite that hands each open to another one with
+/// changed options (default open options).
+///
+/// A factory built on the `invokeMethod` of such a factory alone (the
+/// logger) does not go through its `openDatabase`: it applies
+/// [mapOpenOptions] itself.
+abstract interface class SqfliteDatabaseFactoryOpenOptionsMapper {
+  /// The options an open with [options] is done with.
+  OpenDatabaseOptions mapOpenOptions(OpenDatabaseOptions? options);
+}
