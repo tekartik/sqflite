@@ -1,4 +1,4 @@
-## 2.4.7-1
+## 2.4.7
 
 * `androidWalEnabled` open parameter: write-ahead logging managed by Android
   (`SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING`) for the database opened, instead of the
