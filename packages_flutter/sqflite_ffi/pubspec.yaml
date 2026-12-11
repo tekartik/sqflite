@@ -1,7 +1,7 @@
 name: sqflite_ffi
 homepage: https://github.com/tekartik/sqflite/tree/master/packages_flutter/sqflite_ffi
 description: sqflite ffi based implementation for flutter, sharing the sqflite isolate between isolates using IsolateNameServer.
-version: 0.1.1+2
+version: 1.0.0
 funding:
   - https://github.com/sponsors/alextekartik
 
@@ -24,8 +24,8 @@ platforms:
 dependencies:
   flutter:
     sdk: flutter
-  sqflite_common_ffi: ">=2.4.2 <4.0.0"
-  sqflite_common: ">=2.5.13+1 <4.0.0"
+  sqflite_common_ffi: ">=2.4.8 <4.0.0"
+  sqflite_common: ">=2.5.18 <4.0.0"
 
 dev_dependencies:
   flutter_lints: ">=6.0.0"
