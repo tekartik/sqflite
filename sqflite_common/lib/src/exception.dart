@@ -92,7 +92,7 @@ abstract class DatabaseException implements Exception {
     return false;
   }
 
-  /// Extended result code on Android/ffi, normal result code on iOS.
+  /// The extended result code (Android, iOS, macOS, ffi).
   ///
   /// This might involve parsing the sqlite native message to extract the code
   /// See https://www.sqlite.org/rescode.html for the list of result code
@@ -154,8 +154,8 @@ class SqfliteDatabaseException extends DatabaseException {
   /// This might involve parsing the sqlite native message to extract the code
   /// See https://www.sqlite.org/rescode.html for the list of result code.
   ///
-  /// iOS returns normal code while Android/ffi returns extended code for now
-  /// The application should handle both.
+  /// Android, iOS, macOS and ffi return the extended code (`2067` for a
+  /// unique constraint failure, where the primary result code is `19`).
   @override
   int? getResultCode() => _resultCode ??= () {
     final message = _message?.toLowerCase();

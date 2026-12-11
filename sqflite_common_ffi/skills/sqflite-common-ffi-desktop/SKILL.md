@@ -126,7 +126,9 @@ skills (`sqflite-open-database`, `sqflite-crud-and-transactions`,
 * `deleteDatabase(path)` closes the single instance and removes the file and
   its journal files. `databaseExists(path)` checks the file.
   `readDatabaseBytes(path)` / `writeDatabaseBytes(path, bytes)` on the
-  factory export or import a whole database file.
+  factory export or import a whole database file, the main file only: close
+  the database first, and call `deleteDatabase(path)` before a write (an old
+  `-wal` or `-journal` would be replayed over the new content).
 
 ### Native SQLite library (sqlite3 v3, build hooks)
 
@@ -165,9 +167,8 @@ skills (`sqflite-open-database`, `sqflite-crud-and-transactions`,
 * Each Dart isolate has its own sqflite isolate and connections, so
   `singleInstance` does not span Dart isolates unless an
   `isolatePortServer` is used (`sqflite_ffi` in Flutter). When two isolates
-  open the same file, pass `rollbackActiveTransactionOnOpen: false` in
-  `OpenDatabaseOptions` so one isolate does not roll back the other's
-  transaction on open.
+  open the same file, an open never rolls back the other isolate's
+  transaction (`rollbackActiveTransactionOnOpen` has no effect with ffi).
 * `singleInstance: false` (multi-instance) is simulated, keep the default.
 * Web: `databaseFactoryFfi` throws `UnsupportedError`; use
   `databaseFactoryFfiWeb` from `sqflite_common_ffi_web` (needs `sqlite3.wasm`

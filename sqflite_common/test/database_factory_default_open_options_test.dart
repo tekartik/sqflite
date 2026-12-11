@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
@@ -375,6 +376,35 @@ void main() {
           expect(mockDb.methods, ['openDatabase']);
           await db.close();
           expect(mockDb.methods, ['openDatabase', 'closeDatabase']);
+        } finally {
+          databaseFactoryOrNull = previous;
+        }
+      });
+
+      test('the global factory warning', () async {
+        var mock = MockDatabaseFactory();
+        var previous = databaseFactoryOrNull;
+        var printed = <String>[];
+        try {
+          runZoned(
+            () {
+              databaseFactoryOrNull = mock;
+              // The same factory, with or without default open options
+              // (the plugin set at startup, then its WAL factory): no warning.
+              databaseFactory = mock;
+              databaseFactory = mock.withDefaultOpenOptions(
+                DefaultOpenDatabaseOptions(onConfigure: (db) {}),
+              );
+              databaseFactory = mock;
+              expect(printed, isEmpty);
+              // Another factory: the warning.
+              databaseFactory = MockDatabaseFactory();
+              expect(printed, hasLength(1));
+            },
+            zoneSpecification: ZoneSpecification(
+              print: (self, parent, zone, line) => printed.add(line),
+            ),
+          );
         } finally {
           databaseFactoryOrNull = previous;
         }

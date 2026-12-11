@@ -107,6 +107,18 @@ Map<String, Object?>? _extraOpenArguments(DefaultOpenDatabaseOptions options) =>
     ? (options as SqfliteDefaultOpenDatabaseOptionsImpl).extraOpenArguments
     : null;
 
+/// The factory under the default open options wrappers of [factory]
+/// (`withDefaultOpenOptions`), [factory] itself if it is not one.
+DatabaseFactory sqfliteDatabaseFactoryUnwrapDefaultOpenOptions(
+  DatabaseFactory factory,
+) {
+  var current = factory;
+  while (current is _SqfliteDatabaseFactoryDefaultOpenOptions) {
+    current = current.delegate;
+  }
+  return current;
+}
+
 class _SqfliteDatabaseFactoryDefaultOpenOptions implements DatabaseFactory {
   _SqfliteDatabaseFactoryDefaultOpenOptions({
     required this.delegate,

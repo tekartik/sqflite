@@ -91,10 +91,10 @@ Future<void> main() async {
   `dart:ui`) before the global `openDatabase()`, or use
   `sqfliteDatabaseFactoryFfi` directly: the `IsolateNameServer` lookup works
   in any isolate without registration.
-* When two isolates open the same file, pass
-  `OpenDatabaseOptions(rollbackActiveTransactionOnOpen: false)` (the default
-  is `true` in debug mode) so the second `openDatabase` does not roll back a
-  transaction running in the first isolate. Do not `close()` a shared
+* When two isolates open the same file, the second `openDatabase` never
+  rolls back a transaction running in the first isolate
+  (`rollbackActiveTransactionOnOpen` has no effect with ffi): its calls wait
+  for the end of that transaction. Do not `close()` a shared
   single-instance database from the background isolate; the owner closes it.
 * Stale registrations (hot restart leaves a dead port in
   `IsolateNameServer`) are detected with a ping (2 s timeout) and replaced
@@ -124,10 +124,7 @@ import 'package:sqflite_ffi/sqflite_ffi.dart';
 
 Future<void> _insertInIsolate(String path) async {
   // Same sqflite isolate as the main isolate: same Database instance.
-  final db = await sqfliteDatabaseFactoryFfi.openDatabase(
-    path,
-    options: OpenDatabaseOptions(rollbackActiveTransactionOnOpen: false),
-  );
+  final db = await sqfliteDatabaseFactoryFfi.openDatabase(path);
   await db.transaction((txn) async {
     await txn.insert('Test', {'name': 'isolate 1'});
     await txn.insert('Test', {'name': 'isolate 2'});
@@ -143,7 +140,6 @@ Future<List<Object?>> run(String path) async {
       onCreate: (db, _) => db.execute(
         'CREATE TABLE Test (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)',
       ),
-      rollbackActiveTransactionOnOpen: false,
     ),
   );
   try {
@@ -238,10 +234,7 @@ import 'package:sqflite_ffi/sqflite_ffi.dart';
 Future<int> countInIsolate(String path) => Isolate.run(() async {
       // Needed for the global openDatabase(); not for sqfliteDatabaseFactoryFfi.
       DartPluginRegistrant.ensureInitialized();
-      final db = await openDatabase(
-        path,
-        options: OpenDatabaseOptions(rollbackActiveTransactionOnOpen: false),
-      );
+      final db = await openDatabase(path);
       final rows = await db.rawQuery('SELECT COUNT(*) AS c FROM Note');
       return rows.first['c'] as int;
     });
@@ -290,8 +283,6 @@ void main() {
   `databaseFactory.setDatabasesPath(...)`: the default folder is under `/`,
   not writable.
 * Closing a shared single-instance database from a background isolate.
-* Opening the same file from two isolates in debug mode without
-  `rollbackActiveTransactionOnOpen: false`.
 * Calling `openDatabase()` in a hand-spawned isolate without
   `DartPluginRegistrant.ensureInitialized()`: `databaseFactory not
   initialized`.

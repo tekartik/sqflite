@@ -266,8 +266,13 @@ onConfigure: (db) async {
 
 ## AUTO_VACUUM
 
-`PRAGMA auto_vacuum = xxx` must be called before tables are created during `onConfigure` and before setting the WAL mode. In
+`PRAGMA auto_vacuum = xxx` must be called before tables are created during `onConfigure` and before setting the WAL mode
+(once WAL has written the header of a new file, SQLite ignores it without an error). In
 `onConfigure` you can check the database version and if it is 0, you can assume the database is new.
+
+A factory that sets the WAL mode itself (`databaseFactorySqflitePluginWal`, `databaseFactoryFfiWal`) does it before the
+`onConfigure` of the open, so `auto_vacuum` set there is ignored for a new file: for such a database, use the plain
+factory with an `onConfigure` (or `withDefaultOpenOptions()`) that sets `auto_vacuum` first, then the WAL mode.
 
 ```dart
 onConfigure: (db) async {

@@ -354,11 +354,12 @@ Future<Database> openWithWal(DatabaseFactory factory, String path) =>
       options: OpenDatabaseOptions(
         version: 2,
         onConfigure: (db) async {
-          await db.setJournalMode('WAL');
           if (await db.getVersion() == 0) {
-            // New file: settings that must precede table creation.
+            // New file: settings that must precede table creation, and the
+            // WAL mode (ignored once WAL has written the file header).
             await db.execute('PRAGMA auto_vacuum = 2');
           }
+          await db.setJournalMode('WAL');
         },
         onCreate: (db, v) => db.execute('CREATE TABLE T (id INTEGER PRIMARY KEY)'),
         onUpgrade: (db, old, _) async {
@@ -377,9 +378,11 @@ Future<Database> openWithWal(DatabaseFactory factory, String path) =>
   types; use `sqlite_api.dart` so the library does not read the global.
 * Calling `openDatabase(...)` (global) before the app set `databaseFactory`
   (`StateError: databaseFactory not initialized`).
-* Assigning a hand-written `DatabaseFactory` implementation to
-  `databaseFactory`: the setter only accepts sqflite implementations. Wrap
-  with `SqfliteDatabaseFactoryLogger` or use `sandbox()` instead.
+* Assigning a hand-written `DatabaseFactory` implementation (or a
+  `sandbox()`) to `databaseFactory`: the setter only accepts the factories of
+  sqflite (plugin, ffi, web) and their `withDefaultOpenOptions` or logger
+  wrappers. Pass the factory to the code that opens the databases instead
+  (`factory.openDatabase`).
 * Using `db` inside `db.transaction((txn) ...)`, or `db.transaction()` inside
   `onCreate` / `onUpgrade`.
 * Relying on `getDatabasesPath()` from a non-plugin factory for real data;

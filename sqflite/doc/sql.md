@@ -16,7 +16,9 @@ and common pitfalls.
 ## Basic usage
 
 All methods run a single SQL statement. Statements separated by `;` are not supported
-(depending on the platform, only the first one or all of them run).
+and not refused: the plugins (Android, iOS, macOS) run the first one only, while
+`sqflite_common_ffi` runs them all (the first one only when there are arguments), so a
+unit test on ffi can pass where the app fails. Use one `execute` per statement, or a batch.
 
 In SQL, string literals use single quotes (`'my text'`), double quotes are for
 table and column names (`"group"`). The SQLite bundled with `sqflite_common_ffi`

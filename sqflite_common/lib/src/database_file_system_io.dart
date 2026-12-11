@@ -5,10 +5,12 @@ import 'database_file_system.dart';
 
 /// IO implementation of [DatabaseFileSystem]
 class DatabaseFileSystemIo implements DatabaseFileSystem {
-  /// Safe delete a files
+  /// Safe delete a file, never a directory (a path that is a directory,
+  /// such as the databases folder, is left untouched).
   Future<void> _safeDeleteFile(String path) async {
     try {
-      await File(path).delete(recursive: true);
+      // Not recursive: deleting a directory fails (and is ignored).
+      await File(path).delete();
     } catch (_) {}
   }
 

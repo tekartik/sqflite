@@ -5,7 +5,7 @@
 * Add the asset in your file system at the root of your project. Typically 
 I would create an `assets` folder and put my file in it:
 ````
-assets/examples.db
+assets/example.db
 ````
 
 * Specify the asset(s) in your `pubspec.yaml` in the flutter section
@@ -34,6 +34,7 @@ import 'dart:typed_data';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
 
 var databasesPath = await getDatabasesPath();
 var path = join(databasesPath, "demo_asset_example.db");
@@ -119,7 +120,10 @@ The content of the file is a single line with the version number.
 
 along with the database file `my_asset_database.db`
 
-You could have the following code to copy the asset database only if the version number is different:
+You could have the following code to copy the asset database only if the version number is different.
+The previous copy is deleted with `deleteDatabase()` before the new one is written: an app killed with the
+database in write-ahead logging (WAL) mode, or during a transaction, leaves a `-wal` or `-journal` file next to it,
+that SQLite would replay over the new copy.
 ```dart
 /// Copy the asset database if needed and open it.
 ///
@@ -147,6 +151,10 @@ Future<Database> copyIfNeededAndOpenAssetDatabase(
   // If needed, copy the asset database
   if (existingVersionNum < assetVersionNum) {
     print('copying new version $assetVersionNum');
+    // Delete the previous copy first: it closes an open instance and removes
+    // its -wal, -shm and -journal files, which SQLite would otherwise replay
+    // over the new copy (the app would read the old rows).
+    await deleteDatabase(dbPath);
     // Make sure the parent directory exists
     try {
       await Directory(databasesPath).create(recursive: true);

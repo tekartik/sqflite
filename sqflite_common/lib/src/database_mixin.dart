@@ -1087,6 +1087,16 @@ mixin SqfliteDatabaseMixin implements SqfliteDatabase {
       if (options.version == 0) {
         throw ArgumentError('version cannot be set to 0 in openDatabase');
       }
+      // Stored in PRAGMA user_version, a signed 32 bits integer: a bigger
+      // value is not kept (onCreate would run at every open). A negative
+      // version is still accepted (it is stored as is).
+      if (options.version! > 0x7FFFFFFF) {
+        throw ArgumentError.value(
+          options.version,
+          'version',
+          'must be at most 2147483647 (a 32 bits integer)',
+        );
+      }
     } else {
       if (options.onCreate != null) {
         throw ArgumentError('onCreate must be null if no version is specified');

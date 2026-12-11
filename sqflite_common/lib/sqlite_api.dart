@@ -99,15 +99,28 @@ abstract class DatabaseFactory {
   Future<void> setDatabasesPath(String path);
 
   /// Delete a database if it exists
+  ///
+  /// The open instance of [path] is dropped and its `-wal`, `-shm` and
+  /// `-journal` files are deleted too. [path] cannot be empty.
   Future<void> deleteDatabase(String path);
 
   /// Check if a database exists
   Future<bool> databaseExists(String path);
 
   /// Write database bytes.
+  ///
+  /// Only the main database file is written: close the database first and
+  /// call [deleteDatabase] before, so that the `-wal`, `-shm` or `-journal`
+  /// file of the database it replaces (left there by an app killed in
+  /// write-ahead logging mode or during a transaction) is not replayed by
+  /// SQLite over the new content at the next open.
   Future<void> writeDatabaseBytes(String path, Uint8List bytes);
 
   /// Read database bytes.
+  ///
+  /// Only the main database file is read: close the database first (or
+  /// checkpoint it, `PRAGMA wal_checkpoint(TRUNCATE)`), otherwise the last
+  /// commits still in its `-wal` file (write-ahead logging mode) are missing.
   Future<Uint8List> readDatabaseBytes(String path);
 }
 
@@ -126,7 +139,11 @@ abstract class DatabaseExecutor {
   ///
   /// You cannot have multiple statements (separated by `;` or by line), as this
   /// is not supported.
-  /// i.e. you cannot create 2 tables for example.
+  /// i.e. you cannot create 2 tables for example. Nothing refuses it: the
+  /// plugins (Android, iOS, macOS) run the first statement only, while ffi
+  /// runs them all without arguments (the first one only with arguments), so
+  /// a unit test on ffi can pass where the app fails. Use one [execute] per
+  /// statement, or a [Batch].
   ///
   /// ```
   ///   await db.execute(
@@ -146,7 +163,8 @@ abstract class DatabaseExecutor {
   /// );
   /// ```
   ///
-  /// 0 could be returned for some specific conflict algorithms if not inserted.
+  /// When a conflict algorithm ([ConflictAlgorithm.ignore]) skips the insert,
+  /// the id returned is `0`, but `-1` on Android: test `id <= 0`.
   Future<int> rawInsert(String sql, [List<Object?>? arguments]);
 
   /// This method helps insert a map of [values]
@@ -165,7 +183,8 @@ abstract class DatabaseExecutor {
   ///    );
   /// ```
   ///
-  /// 0 could be returned for some specific conflict algorithms if not inserted.
+  /// When a conflict algorithm ([ConflictAlgorithm.ignore]) skips the insert,
+  /// the id returned is `0`, but `-1` on Android: test `id <= 0`.
   Future<int> insert(
     String table,
     Map<String, Object?> values, {
@@ -397,7 +416,11 @@ abstract class Database implements DatabaseExecutor {
     bool? exclusive,
   });
 
-  /// Read-only transaction (experimental, for now only supported in async_sqlite, use a normal transaction otherwise)
+  /// Read-only transaction (experimental).
+  ///
+  /// It runs concurrently with other reads with `sqflite_common_ffi_async`
+  /// only. Elsewhere it is a normal transaction rolled back at the end: its
+  /// writes are discarded, without an error.
   Future<T> readTransaction<T>(Future<T> Function(Transaction txn) action);
 
   /// Tell if the database is open, returns false once close has been called
@@ -511,10 +534,14 @@ abstract class OpenDatabaseOptions {
   /// receive directly (do not start a transaction) and await every call. The
   /// new version is saved when the callback completes.
   ///
-  /// [onCreate] is called if the database did not exist prior to calling
-  /// [openDatabase]. You can use the opportunity to create the required tables
-  /// in the database according to your schema. It is not called for an
-  /// existing database: a schema change needs a new [version] handled in
+  /// [onCreate] is called when the database has no version yet (its
+  /// `user_version` is 0): a database that did not exist prior to calling
+  /// [openDatabase], or an existing file never opened with a [version] (a
+  /// database shipped as an asset or written by another tool: create its
+  /// tables with `IF NOT EXISTS` or set its `user_version` when building it).
+  /// You can use the opportunity to create the required tables in the
+  /// database according to your schema. It is not called for a database that
+  /// has a version: a schema change needs a new [version] handled in
   /// [onUpgrade].
   ///
   /// [onUpgrade] is called if either of the following conditions are met:
@@ -530,7 +557,11 @@ abstract class OpenDatabaseOptions {
   /// [onDowngrade] is called only when [version] is lower than the last database
   /// version. This is a rare case and should only come up if a newer version of
   /// your code has created a database that is then interacted with by an older
-  /// version of your code. You should try to avoid this scenario
+  /// version of your code. You should try to avoid this scenario. Without
+  /// [onDowngrade] the open succeeds and the lower version is saved: back on
+  /// the newer code, [onUpgrade] replays the migrations over a schema that
+  /// already has them (and usually fails). Pass [onDatabaseVersionChangeError]
+  /// to refuse the open, or [onDatabaseDowngradeDelete] to start again.
   ///
   /// [onOpen] is the last optional callback to be invoked. It is called after
   /// the database version has been set and before [openDatabase] returns
@@ -617,7 +648,9 @@ abstract class OpenDatabaseOptions {
 
   /// Called when the database is downgraded.
   ///
-  /// Use [onDatabaseDowngradeDelete] for re-creating the database
+  /// Use [onDatabaseDowngradeDelete] for re-creating the database, or
+  /// [onDatabaseVersionChangeError] to refuse the open. When null, the open
+  /// succeeds and the lower version is saved.
   OnDatabaseVersionChangeFn? get onDowngrade;
 
   /// Called after all other callbacks have been called.
@@ -664,7 +697,9 @@ abstract class Batch {
   /// During [OpenDatabaseOptions.onCreate], [OpenDatabaseOptions.onUpgrade],
   /// [OpenDatabaseOptions.onDowngrade] (we are already in a transaction) or if
   /// the batch was created in a transaction it will only be commited when
-  /// the transaction is commited ([exclusive] is not used then).
+  /// the transaction is commited. [exclusive] must not be set for a batch
+  /// created in a transaction (an [ArgumentError] is thrown); it is ignored
+  /// during the open callbacks.
   ///
   /// Otherwise, sqflite will start a transaction to commit this batch. In rare
   /// cases where you don't need an atomic operation, or where you are manually

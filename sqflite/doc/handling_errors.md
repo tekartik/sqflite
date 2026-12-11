@@ -95,7 +95,7 @@ reading data first and writing updates, everything in a transaction (or use
 
 ```dart
 Future<bool> _exists(Transaction txn, Product product) async {
-  return firstIntValue(await txn.query('Product',
+  return Sqflite.firstIntValue(await txn.query('Product',
           columns: ['COUNT(*)'],
           where: 'id = ?',
           whereArgs: [product.id])) ==

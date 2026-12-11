@@ -98,7 +98,9 @@ there should not be used and instead, migrations should be performed when openin
 the database.
 
 `onCreate`, `onUpgrade`, and `onDowngrade` are called when a `version` is
-specified. If the database does not exist, `onCreate` is called. If `onCreate`
+specified. If the database has no version yet (`user_version` 0: the database
+does not exist, or an existing file never opened with a `version`, such as an
+asset), `onCreate` is called. If `onCreate`
 is not defined, `onUpgrade` is called instead with `oldVersion` having value 0.
 If the database exists and the new version is higher than the current version,
 `onUpgrade` is called. Inversely, if the new version is lower than the current
@@ -106,6 +108,12 @@ version, `onDowngrade` is called. Try to avoid this by always incrementing the
 database version. For the downgrade case, a special `onDatabaseDowngradeDelete`
 callback exist that will simply delete the database and call `onCreate` to
 create it.
+
+Without `onDowngrade`, an open with a lower version succeeds and saves the lower
+version: when the user comes back to the newer version of the app (a beta left,
+a store rollback), `onUpgrade` replays the migrations over a schema that already
+has them and the open usually fails. Pass `onDatabaseVersionChangeError` to
+refuse such an open, or `onDatabaseDowngradeDelete` to start again.
 
 These 3 callbacks are called within a transaction just before the version is set on the database.
 Use the `db` object they receive directly (do not start a transaction in them)

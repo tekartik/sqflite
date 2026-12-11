@@ -83,7 +83,8 @@ Future<List<Map<String, Object?>>> pendingTodos(Database db) =>
   the argument for `'hex(blob_column) = ?'`.
 * `ConflictAlgorithm` (on `insert` and `update`): `replace` deletes the
   conflicting row(s) and inserts (upsert by primary/unique key), `ignore`
-  skips the row without error (`insert` then returns 0), `abort` (default),
+  skips the row without error (`insert` then returns 0, but -1 on Android:
+  test `id <= 0`), `abort` (default),
   `fail`, `rollback`. Alternatively catch `DatabaseException` and check
   `isUniqueConstraintError()`.
 

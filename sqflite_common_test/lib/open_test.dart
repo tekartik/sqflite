@@ -205,6 +205,48 @@ void run(SqfliteTestContext context) {
       expect(await checkFileExists(path), false);
     });
 
+    test('Open version beyond 32 bits', () async {
+      var path = await context.initDeleteDb('open_version_32_bits.db');
+      // PRAGMA user_version is a signed 32 bits integer.
+      for (var version in [0x80000000, 202612111530]) {
+        await expectLater(
+          () => factory.openDatabase(
+            path,
+            options: OpenDatabaseOptions(
+              version: version,
+              onCreate: (Database db, int version) async {
+                fail('Should fail');
+              },
+            ),
+          ),
+          throwsArgumentError,
+          reason: '$version',
+        );
+      }
+      expect(await checkFileExists(path), false);
+      // The biggest version is fine.
+      var db = await factory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 0x7FFFFFFF,
+          onCreate: (Database db, int version) async {},
+        ),
+      );
+      expect(await db.getVersion(), 0x7FFFFFFF);
+      await db.close();
+    });
+
+    test('Delete database empty path', () async {
+      await expectLater(() => factory.deleteDatabase(''), throwsArgumentError);
+      if (!context.isWeb) {
+        // The databases folder itself.
+        await expectLater(
+          () => factory.deleteDatabase('.'),
+          throwsArgumentError,
+        );
+      }
+    });
+
     test('open in sub directory', () async {
       // await context.devSetDebugModeOn(true);
       var path = await context.deleteDirectory(

@@ -1,3 +1,17 @@
+## 2.5.18-3
+
+* `deleteDatabase` never deletes a directory: an empty path or the databases folder itself is
+  refused with an `ArgumentError` (with ffi, `deleteDatabase('')` deleted the whole databases
+  folder), also in a sandbox
+* `openDatabase` refuses a version above 2147483647 (`PRAGMA user_version` is a 32 bits integer: it
+  was stored as 0, `onCreate` ran at every open)
+* No factory change warning when the global factory is set to the same factory with default open
+  options (`databaseFactory = databaseFactorySqflitePluginWal`)
+* Documentation: `writeDatabaseBytes` / `readDatabaseBytes` and the WAL files (close the database,
+  `deleteDatabase` before a restore), `onCreate` runs when the database has no version yet, a
+  downgrade without `onDowngrade` saves the lower version, one statement per `execute`,
+  `readTransaction`, result codes, logger output, `auto_vacuum` before WAL in the skill
+
 ## 2.5.18-2
 
 * Add `withDefaultOpenOptions()` extension method on `DatabaseFactory` and

@@ -18,6 +18,7 @@ sql: BEGIN IMMEDIATE
 sql(batch): INSERT INTO Test (id) VALUES (?) [1]
 sql(batch): INSERT INTO Test (id) VALUES (?) [2]
 sql: COMMIT
+sql: SELECT * FROM Test
 ```
 
 ```dart
@@ -81,6 +82,7 @@ void _logger(SqfliteLoggerEvent event) {
       if (event.arguments != null) 'arguments': event.arguments,
       if (event.error != null) 'error': event.error.toString(),
       if (event.sw != null) 'sw': event.sw!.elapsed.toString(),
+      if (event.result != null) 'result': event.result,
     };
     print(JsonEncoder.withIndent('  ').convert(map));
   } else if (event is SqfliteLoggerBatchEvent) {
@@ -90,6 +92,7 @@ void _logger(SqfliteLoggerEvent event) {
         'sql': operation.sql,
         if (operation.arguments != null) 'arguments': operation.arguments,
         if (operation.error != null) 'error': operation.error.toString(),
+        if (operation.result != null) 'result': operation.result,
       };
       print(JsonEncoder.withIndent('  ').convert(map));
     }

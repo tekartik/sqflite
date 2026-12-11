@@ -153,5 +153,27 @@ void main() {
       // The delegate databases path is left untouched.
       expect(await factory.getDatabasesPath(), p.normalize('/databases'));
     });
+
+    test('delete the databases folder', () async {
+      var factory = _FakeDatabaseFactory();
+      var sandboxed = factory.sandbox(path: root);
+      await sandboxed.setDatabasesPath('user1');
+      // Neither an empty path nor the databases folder reaches the delegate.
+      await expectLater(
+        () => sandboxed.deleteDatabase(''),
+        throwsArgumentError,
+      );
+      await expectLater(
+        () => sandboxed.deleteDatabase('.'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        () => sandboxed.deleteDatabase(p.join(root, 'user1')),
+        throwsArgumentError,
+      );
+      expect(factory.paths, isEmpty);
+      await sandboxed.deleteDatabase('test.db');
+      expect(factory.paths, [p.join(root, 'user1', 'test.db')]);
+    });
   });
 }

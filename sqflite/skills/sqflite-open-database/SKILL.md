@@ -134,14 +134,19 @@ Future<Database> openAppDatabase() async {
   order: `onConfigure`, then exactly one of `onCreate` / `onUpgrade` /
   `onDowngrade`, then `onOpen`. Without `version` only `onConfigure` and
   `onOpen` run.
-* `onCreate(db, version)` runs when the file does not exist (never again:
-  editing `onCreate` alone does not change existing databases, bump
-  `version` and handle it in `onUpgrade`). `onUpgrade(db,
+* `onCreate(db, version)` runs when the database has no version yet
+  (`user_version` 0: a new file, or an existing one never opened with a
+  `version`, such as an asset: create its tables with `IF NOT EXISTS` or set
+  its `user_version` when building it). It never runs again: editing
+  `onCreate` alone does not change existing databases, bump `version` and
+  handle it in `onUpgrade`. `onUpgrade(db,
   oldVersion, newVersion)` runs when the stored version is lower than
   `version` (and also instead of `onCreate`, with `oldVersion == 0`, when no
   `onCreate` is given). `onDowngrade` runs when the stored version is higher;
   pass `onDatabaseDowngradeDelete` to delete and recreate the database in that
-  case, or `onDatabaseVersionChangeError` to fail.
+  case, or `onDatabaseVersionChangeError` to fail. Without `onDowngrade` the
+  open succeeds and saves the lower version: back on the newer app,
+  `onUpgrade` replays the migrations and usually fails.
 * `onCreate`, `onUpgrade` and `onDowngrade` already run inside a transaction:
   use the `db` they receive directly (or `db.batch()` + `commit()`), never call
   `db.transaction()` inside them. The version is stored (`PRAGMA
@@ -153,7 +158,9 @@ Future<Database> openAppDatabase() async {
 * `onConfigure` is the place for `PRAGMA foreign_keys = ON`,
   `db.setJournalMode('WAL')` (extension `SqfliteDatabaseExt`, handles the
   Android quirk where `execute` fails), `PRAGMA auto_vacuum` (only when
-  `await db.getVersion() == 0`, i.e. a new file) and, on Android,
+  `await db.getVersion() == 0`, i.e. a new file, and before switching to WAL:
+  once WAL has written the header of a new file, SQLite ignores it) and, on
+  Android,
   `db.androidSetLocale('fr-FR')` (extension `SqfliteDatabaseAndroidExt`).
   They must be re-applied at every open, which is why they belong there.
 * `db.getVersion()` / `db.setVersion()` exist (extension
@@ -193,7 +200,10 @@ Future<Database> openAppDatabase() async {
   called; `db.path` is the resolved absolute path.
 * `databaseFactory.readDatabaseBytes(path)` / `writeDatabaseBytes(path,
   bytes)` copy a whole database file (backup, restore, asset import) in a way
-  that also works with the ffi and web factories.
+  that also works with the ffi and web factories. They handle the main file
+  only: close the database first (a read of an open WAL database misses the
+  last commits), and call `deleteDatabase(path)` before a write (otherwise an
+  old `-wal` or `-journal` is replayed over the new content).
 * `factory.sandbox(path: root)` (extension
   `SqfliteDatabaseFactorySandboxExtension`) returns a `DatabaseFactory` whose
   relative paths live under `root` and whose absolute paths must stay inside

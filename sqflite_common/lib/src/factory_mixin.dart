@@ -145,6 +145,7 @@ mixin SqfliteDatabaseFactoryMixin
 
   @override
   Future<void> deleteDatabase(String path) async {
+    await _checkDeleteDatabasePath(path);
     path = await fixPath(path);
     // Lock per database name
     final lock = _getDatabaseOpenLock(path);
@@ -153,6 +154,29 @@ mixin SqfliteDatabaseFactoryMixin
       removeDatabaseOpenHelper(path);
       await invokeDeleteDatabase(path);
     });
+  }
+
+  /// Throws an [ArgumentError] when [path] names no database: an empty path
+  /// or a relative path resolving to the databases folder itself (`.`),
+  /// which would otherwise reach the platform as the folder path.
+  Future<void> _checkDeleteDatabasePath(String path) async {
+    if (path.isEmpty) {
+      throw ArgumentError.value(path, 'path', 'Database path cannot be empty');
+    }
+    if (kSqfliteIsWeb ||
+        pu.isInMemoryDatabasePath(path) ||
+        pu.isFileUriDatabasePath(path) ||
+        !isRelative(path)) {
+      return;
+    }
+    var databasesPath = await getDatabasesPath();
+    if (equals(join(databasesPath, path), databasesPath)) {
+      throw ArgumentError.value(
+        path,
+        'path',
+        'Database path cannot be the databases folder',
+      );
+    }
   }
 
   /// Invoke delete database.

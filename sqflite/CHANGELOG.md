@@ -1,3 +1,12 @@
+## 2.4.7-3
+
+* With sqflite_common 2.5.18-3: `deleteDatabase` refuses an empty path, `openDatabase` refuses a
+  version above 2147483647, no factory change warning for `databaseFactorySqflitePluginWal`
+* Documentation: the asset copy recipe deletes the previous copy first (a WAL file left by the
+  previous version replayed the old rows over the new file), `onCreate` and downgrade behaviour,
+  one statement per `execute`, `auto_vacuum` before WAL, `Sqflite.firstIntValue` in the error
+  handling example, troubleshooting fixes, dev guide rewritten
+
 ## 2.4.7-2
 
 * `OpenDatabaseOptionsSqflitePlugin` and `DefaultOpenDatabaseOptionsSqflitePlugin`:

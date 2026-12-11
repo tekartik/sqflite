@@ -248,7 +248,7 @@ end
 
 When uploading to App Store Connect, you might get the following warning:
 
-> ITMS-91065: Messing signature - Your app includes “Frameworks/sqflite.framework/sqflite”,
+> ITMS-91065: Missing signature - Your app includes “Frameworks/sqflite.framework/sqflite”,
 > which includes sqflite, an SDK that was identified in the documentation as a 
 > privacy-impacting third-party SDK
 
@@ -258,7 +258,7 @@ Relevant issues:
 
 This might happen if you use frameworks (see https://docs.flutter.dev/add-to-app/ios/project-setup).
 
-Thanks to [@swaraj-rawal](https://github.com/swaraj-raw) for the solution:
+Thanks to [@swaraj-raw](https://github.com/swaraj-raw) for the solution:
 
 So first we need to manually sign the xcFramework using the below command:
 
@@ -289,7 +289,7 @@ Note: There is a .dSYM file associated with the xcFramework Signature, make your
 
 ### Could not resolve all files for configuration ':sqflite_android:androidJdkImage'
 
-*2024/11/06: Happening on flutter 3.5.4 using latest AndroidStudio*
+*2024/11/06: Happening on flutter 3.24.4 (Dart 3.5.4) using latest AndroidStudio*
 
 I found out the same happens using path_provider: https://github.com/flutter/flutter/issues/156558#issuecomment-2446956094
 

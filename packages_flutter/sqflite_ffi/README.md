@@ -78,10 +78,10 @@ Main entry points:
 * An isolate spawned by hand (`Isolate.run`, `compute`) has no plugin
   registration: call `DartPluginRegistrant.ensureInitialized()` (`dart:ui`)
   before the global `openDatabase()`, or use `sqfliteDatabaseFactoryFfi`.
-* When two isolates open the same file, pass
-  `OpenDatabaseOptions(rollbackActiveTransactionOnOpen: false)` (`true` in
-  debug mode), otherwise the second open rolls back a transaction of the
-  first one. Let the isolate that owns the database close it.
+* When two isolates open the same file, the second open never rolls back a
+  transaction of the first one (`rollbackActiveTransactionOnOpen` has no
+  effect with ffi): the calls of the other isolate wait for the end of that
+  transaction. Let the isolate that owns the database close it.
 * `ffiInit` (of `createSqfliteDatabaseFactoryFfi`) runs only when this factory
   starts the shared sqflite isolate: it is not called when another factory or
   isolate started it first.

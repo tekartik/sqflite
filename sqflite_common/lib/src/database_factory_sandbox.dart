@@ -118,8 +118,23 @@ class _SqfliteDatabaseFactorySandbox implements DatabaseFactory {
   }
 
   @override
-  Future<void> deleteDatabase(String path) async =>
-      delegate.deleteDatabase(await _delegatePath(path));
+  Future<void> deleteDatabase(String path) async {
+    if (path.isEmpty) {
+      throw ArgumentError.value(path, 'path', 'Database path cannot be empty');
+    }
+    var delegatePath = await _delegatePath(path);
+    // Never the databases folder itself (`.` when the databases path is a
+    // sub folder of the root).
+    if (!isInMemoryDatabasePath(path) &&
+        p.equals(delegatePath, await getDatabasesPath())) {
+      throw ArgumentError.value(
+        path,
+        'path',
+        'Database path cannot be the databases folder',
+      );
+    }
+    return delegate.deleteDatabase(delegatePath);
+  }
 
   @override
   Future<bool> databaseExists(String path) async =>

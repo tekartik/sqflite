@@ -51,10 +51,12 @@ export 'sqlite_api.dart';
 /// than 0. They run in a transaction: use the database they receive directly
 /// (do not start a transaction) and await every call.
 ///
-/// [onCreate] is called if the database did not exist prior to calling
-/// [openDatabase]. You can use the opportunity to create the required tables
-/// in the database according to your schema. It is not called for an
-/// existing database.
+/// [onCreate] is called when the database has no version yet (its
+/// `user_version` is 0): a database that did not exist prior to calling
+/// [openDatabase], or an existing file never opened with a [version] (such
+/// as a database shipped as an asset). You can use the opportunity to create
+/// the required tables in the database according to your schema. It is not
+/// called for a database that has a version.
 ///
 /// [onUpgrade] is called if either of the following conditions are met:
 ///
@@ -69,7 +71,11 @@ export 'sqlite_api.dart';
 /// [onDowngrade] is called only when [version] is lower than the last database
 /// version. This is a rare case and should only come up if a newer version of
 /// your code has created a database that is then interacted with by an older
-/// version of your code. You should try to avoid this scenario
+/// version of your code. You should try to avoid this scenario. Without
+/// [onDowngrade] the open succeeds and the lower version is saved: back on the
+/// newer code, [onUpgrade] replays the migrations. Pass
+/// [onDatabaseVersionChangeError] to refuse the open, or
+/// [onDatabaseDowngradeDelete] to start again.
 ///
 /// [onOpen] is the last optional callback to be invoked. It is called after
 /// the database version has been set and before [openDatabase] returns
