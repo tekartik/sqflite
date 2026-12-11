@@ -1,4 +1,4 @@
-## 2.4.8-2
+## 2.4.8
 
 * `databaseFactoryFfiWal`: `databaseFactoryFfi` opening its databases in
   write-ahead logging (WAL) mode (`PRAGMA journal_mode = WAL` at each open,
