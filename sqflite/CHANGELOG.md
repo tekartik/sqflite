@@ -5,7 +5,8 @@
 * Documentation: the asset copy recipe deletes the previous copy first (a WAL file left by the
   previous version replayed the old rows over the new file), `onCreate` and downgrade behaviour,
   one statement per `execute`, `auto_vacuum` before WAL, `Sqflite.firstIntValue` in the error
-  handling example, troubleshooting fixes, dev guide rewritten
+  handling example, troubleshooting fixes, dev guide rewritten, the WAL mode kept in the file on
+  iOS and macOS (a later open by `databaseFactorySqflitePlugin` stays in WAL mode)
 
 ## 2.4.7-2
 

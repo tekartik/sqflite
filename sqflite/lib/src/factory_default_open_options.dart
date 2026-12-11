@@ -229,6 +229,11 @@ final DatabaseFactory _databaseFactorySqflitePluginWal =
 /// as is, its journal mode unchanged. Use this factory only for the
 /// databases it configures.
 ///
+/// On iOS and macOS the WAL mode is kept in the file: a database once opened
+/// by this factory is still in WAL mode when [databaseFactorySqflitePlugin]
+/// opens it later. On Android, an open without write-ahead logging sets
+/// Android's default journal mode (`truncate`) back.
+///
 /// It can be the global `databaseFactory`, the one `openDatabase()` uses
 /// (set it in `main()`, before any database is opened):
 ///

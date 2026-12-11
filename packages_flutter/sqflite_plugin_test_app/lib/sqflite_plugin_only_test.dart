@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_test/sqflite_test.dart';
 import 'package:test/test.dart';
@@ -214,5 +216,180 @@ void sqflitePluginOnlyTests(SqfliteTestContext context) {
       await factory.deleteDatabase(path);
       expect(await databaseFactorySqflitePlugin.databaseExists(path), isFalse);
     });
+
+    Future<void> createTest(Database db, int version) =>
+        db.execute('CREATE TABLE Test (id INTEGER PRIMARY KEY, name TEXT)');
+    var createTestOptions = OpenDatabaseOptions(
+      version: 1,
+      onCreate: createTest,
+    );
+
+    test('databaseFactorySqflitePluginWal files and delete', () async {
+      // The -wal and -shm files are next to the database while it is open.
+      // Once closed, the database file alone has every row (checkpoint on
+      // close; iOS and macOS keep the files, the -wal one emptied).
+      // deleteDatabase removes them all, even while open.
+      var factory = databaseFactorySqflitePluginWal;
+      var path = await context.initDeleteDb('plugin_wal_files.db');
+      var copyPath = await context.initDeleteDb('plugin_wal_files_copy.db');
+      bool exists(String suffix) => File('$path$suffix').existsSync();
+      var db = await factory.openDatabase(path, options: createTestOptions);
+      try {
+        for (var i = 0; i < 10; i++) {
+          await db.insert('Test', <String, Object?>{'name': 'row $i'});
+        }
+        expect(exists('-wal'), isTrue);
+        expect(exists('-shm'), isTrue);
+      } finally {
+        await db.close();
+      }
+      await File(path).copy(copyPath);
+      var copy = await databaseFactorySqflitePlugin.openDatabase(copyPath);
+      try {
+        expect(await count(copy), 10);
+      } finally {
+        await copy.close();
+      }
+      await databaseFactorySqflitePlugin.deleteDatabase(copyPath);
+
+      db = await factory.openDatabase(path, options: createTestOptions);
+      await db.insert('Test', <String, Object?>{'name': 'open'});
+      expect(exists('-wal'), isTrue);
+      await factory.deleteDatabase(path);
+      expect(['', '-wal', '-shm', '-journal'].where(exists), isEmpty);
+      // A new database, not the rows of the -wal file of the deleted one.
+      db = await factory.openDatabase(path, options: createTestOptions);
+      try {
+        expect(await count(db), 0);
+      } finally {
+        await db.close();
+      }
+      await factory.deleteDatabase(path);
+    });
+
+    test('databaseFactorySqflitePluginWal read-only', () async {
+      // A database in WAL mode opened read-only, by either factory, and
+      // beside a connection writing to it.
+      var factory = databaseFactorySqflitePluginWal;
+      var path = await context.initDeleteDb('plugin_wal_read_only.db');
+      var db = await factory.openDatabase(path, options: createTestOptions);
+      try {
+        await db.insert('Test', <String, Object?>{'name': 'one'});
+        await db.insert('Test', <String, Object?>{'name': 'two'});
+      } finally {
+        await db.close();
+      }
+      for (var readOnlyFactory in [factory, databaseFactorySqflitePlugin]) {
+        db = await readOnlyFactory.openDatabase(
+          path,
+          options: OpenDatabaseOptions(readOnly: true),
+        );
+        try {
+          expect(await journalMode(db), 'wal');
+          expect(await count(db), 2);
+        } finally {
+          await db.close();
+        }
+      }
+
+      var writer = await factory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(singleInstance: false),
+      );
+      try {
+        var reader = await factory.openDatabase(
+          path,
+          options: OpenDatabaseOptions(readOnly: true, singleInstance: false),
+        );
+        try {
+          expect(await count(reader), 2);
+          await writer.insert('Test', <String, Object?>{'name': 'three'});
+          expect(await count(reader), 3);
+        } finally {
+          await reader.close();
+        }
+      } finally {
+        await writer.close();
+      }
+    });
+
+    test(
+      'databaseFactorySqflitePluginWal read during a write transaction',
+      () async {
+        // A connection reads the last committed rows while another one is in
+        // an exclusive transaction: in the default rollback journal mode, the
+        // read fails with "database is locked".
+        var factory = databaseFactorySqflitePluginWal;
+        var path = await context.initDeleteDb('plugin_wal_concurrent.db');
+        var db = await factory.openDatabase(path, options: createTestOptions);
+        try {
+          await db.insert('Test', <String, Object?>{'name': 'one'});
+        } finally {
+          await db.close();
+        }
+        var writer = await factory.openDatabase(
+          path,
+          options: OpenDatabaseOptions(singleInstance: false),
+        );
+        try {
+          var reader = await factory.openDatabase(
+            path,
+            options: OpenDatabaseOptions(singleInstance: false),
+          );
+          try {
+            await writer.transaction((txn) async {
+              await txn.insert('Test', <String, Object?>{'name': 'two'});
+              expect(await count(txn), 2);
+              expect(await count(reader), 1);
+            }, exclusive: true);
+            expect(await count(reader), 2);
+          } finally {
+            await reader.close();
+          }
+        } finally {
+          await writer.close();
+        }
+      },
+    );
+
+    test(
+      'databaseFactorySqflitePluginWal journal mode kept in the file',
+      () async {
+        // A database of databaseFactorySqflitePlugin goes to WAL mode with its
+        // rows. Opened by databaseFactorySqflitePlugin again, it stays in WAL
+        // mode on iOS and macOS (the pragma is saved in the file), Android
+        // sets its default journal mode back.
+        var path = await context.initDeleteDb('plugin_wal_kept.db');
+        var db = await databaseFactorySqflitePlugin.openDatabase(
+          path,
+          options: createTestOptions,
+        );
+        try {
+          expect(await journalMode(db), isNot('wal'));
+          await db.insert('Test', <String, Object?>{'name': 'one'});
+        } finally {
+          await db.close();
+        }
+        db = await databaseFactorySqflitePluginWal.openDatabase(path);
+        try {
+          expect(await journalMode(db), 'wal');
+          expect(await count(db), 1);
+          await db.insert('Test', <String, Object?>{'name': 'two'});
+        } finally {
+          await db.close();
+        }
+        db = await databaseFactorySqflitePlugin.openDatabase(path);
+        try {
+          if (context.isAndroid) {
+            expect(await journalMode(db), isNot('wal'));
+          } else {
+            expect(await journalMode(db), 'wal');
+          }
+          expect(await count(db), 2);
+        } finally {
+          await db.close();
+        }
+      },
+    );
   });
 }
