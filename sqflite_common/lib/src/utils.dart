@@ -22,7 +22,12 @@ bool? getSqlInTransactionArgument(String sql) {
   final lowerSql = sql.trim().toLowerCase();
   if (lowerSql.startsWith('begin')) {
     return true;
-  } else if (lowerSql.startsWith('commit') || lowerSql.startsWith('rollback')) {
+  } else if (lowerSql.startsWith('commit') ||
+      // `END` (optionally `END TRANSACTION`) is a synonym for `COMMIT` in
+      // SQLite, so it also leaves the current transaction.
+      // See https://sqlite.org/lang_transaction.html
+      lowerSql.startsWith('end') ||
+      lowerSql.startsWith('rollback')) {
     return false;
   }
   return null;
