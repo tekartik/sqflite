@@ -1,10 +1,7 @@
-## 2.5.19
+## 2.5.18+1
 
 * `END` / `END TRANSACTION` in a raw execute or a batch is seen as leaving a transaction, like
   `COMMIT`
-
-## 2.5.18
-
 * `deleteDatabase` never deletes a directory: an empty path or the databases folder itself is
   refused with an `ArgumentError` (with ffi, `deleteDatabase('')` deleted the whole databases
   folder), also in a sandbox
