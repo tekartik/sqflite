@@ -74,6 +74,29 @@ void main() {
       } on FormatException catch (_) {}
     });
 
+    test('getSqlInTransactionArgument', () {
+      // Entering a transaction.
+      expect(getSqlInTransactionArgument('BEGIN'), isTrue);
+      expect(getSqlInTransactionArgument('BEGIN TRANSACTION'), isTrue);
+      expect(getSqlInTransactionArgument('  begin immediate  '), isTrue);
+
+      // Leaving a transaction.
+      expect(getSqlInTransactionArgument('COMMIT'), isFalse);
+      expect(getSqlInTransactionArgument('COMMIT TRANSACTION'), isFalse);
+      expect(getSqlInTransactionArgument('ROLLBACK'), isFalse);
+      // `END` / `END TRANSACTION` is a synonym for `COMMIT` in SQLite.
+      expect(getSqlInTransactionArgument('END'), isFalse);
+      expect(getSqlInTransactionArgument('END TRANSACTION'), isFalse);
+      expect(getSqlInTransactionArgument('  end transaction  '), isFalse);
+
+      // Not a transaction statement.
+      expect(getSqlInTransactionArgument('SELECT 1'), isNull);
+      expect(
+        getSqlInTransactionArgument('CREATE TABLE test (id INTEGER)'),
+        isNull,
+      );
+    });
+
     test('chunk', () {
       expect(listChunk([], null), isEmpty);
       expect(listChunk([1], null), [
