@@ -1,3 +1,8 @@
+## 2.5.19
+
+* `END` / `END TRANSACTION` in a raw execute or a batch is seen as leaving a transaction, like
+  `COMMIT`
+
 ## 2.5.18
 
 * `deleteDatabase` never deletes a directory: an empty path or the databases folder itself is
