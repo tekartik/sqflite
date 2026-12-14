@@ -89,6 +89,26 @@ void main() {
       expect(getSqlInTransactionArgument('END TRANSACTION'), isFalse);
       expect(getSqlInTransactionArgument('  end transaction  '), isFalse);
 
+      // `ROLLBACK TO [SAVEPOINT] name` only rewinds to a savepoint, the
+      // transaction stays open.
+      expect(getSqlInTransactionArgument('ROLLBACK TO my_savepoint'), isNull);
+      expect(
+        getSqlInTransactionArgument('ROLLBACK TO SAVEPOINT my_savepoint'),
+        isNull,
+      );
+      expect(
+        getSqlInTransactionArgument(
+          'ROLLBACK TRANSACTION TO SAVEPOINT my_savepoint',
+        ),
+        isNull,
+      );
+      expect(
+        getSqlInTransactionArgument('  rollback\nto\tmy_savepoint  '),
+        isNull,
+      );
+      expect(getSqlInTransactionArgument('ROLLBACK TRANSACTION'), isFalse);
+      expect(getSqlInTransactionArgument('ROLLBACK;'), isFalse);
+
       // Not a transaction statement.
       expect(getSqlInTransactionArgument('SELECT 1'), isNull);
       expect(
