@@ -12,8 +12,8 @@ description: >-
   supportsWithoutRowId, supportsConcurrentRead, supportsMultipleInstances,
   strict, isPlugin, the flags of what an implementation cannot do
   (supportsForeignKeysPragma, supportsInvokeMethod, supportsManualTransaction,
-  supportsMultipleStatements, supportsLockWarning, supportsOnDowngradeDelete),
-  and databaseFactoryMock.
+  supportsMultipleStatements, supportsLockWarning, supportsOnDowngradeDelete,
+  supportsTransactionClosedDetection), and databaseFactoryMock.
 ---
 
 # Shared sqflite test suite (sqflite_common_test)
@@ -69,8 +69,10 @@ transactions, types, exceptions, WAL, protocol) in the calling test file.
   `supportsLockWarning` (a database call made from a transaction action waits
   for it, told by `utils.setLockWarningInfo`; otherwise the test checks that
   it fails at once), `supportsOnDowngradeDelete`
-  (`onDatabaseDowngradeDelete`). Add a new one the same way, never reuse a
-  flag that happens to single an implementation out.
+  (`onDatabaseDowngradeDelete`), `supportsTransactionClosedDetection` (a
+  `transaction_closed` error once SQLite ended the transaction by itself).
+  Add a new one the same way, never reuse a flag that happens to single an
+  implementation out.
 * A test in a skipped group: its own `skip` is `null` when it should run,
   never `false` (`skip: flag ? null : 'reason'`). package:test lets a test's
   `skip: false` override its group's skip: the plugin ran `failed commit

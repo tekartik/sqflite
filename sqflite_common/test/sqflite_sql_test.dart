@@ -131,6 +131,47 @@ void main() {
       await db.close();
       scenario.end();
     });
+
+    test('manual begin rollback to savepoint', () async {
+      final scenario = startScenario([
+        protocolOpenStep,
+        [
+          'execute',
+          {'sql': 'BEGIN TRANSACTION', 'id': 1, 'inTransaction': true},
+          null,
+        ],
+        [
+          'execute',
+          {'sql': 'SAVEPOINT my_savepoint', 'id': 1},
+          null,
+        ],
+        [
+          'execute',
+          // The transaction is still open, no inTransaction change.
+          {'sql': 'ROLLBACK TO SAVEPOINT my_savepoint', 'id': 1},
+          null,
+        ],
+        [
+          'execute',
+          {
+            'sql': 'ROLLBACK',
+            'id': 1,
+            'inTransaction': false,
+            'transactionId': -1,
+          },
+          null,
+        ],
+        protocolCloseStep,
+      ]);
+      final db = await scenario.factory.openDatabase(inMemoryDatabasePath);
+      await db.execute('BEGIN TRANSACTION');
+      await db.execute('SAVEPOINT my_savepoint');
+      await db.execute('ROLLBACK TO SAVEPOINT my_savepoint');
+
+      // Still in the transaction, it is rolled back on close.
+      await db.close();
+      scenario.end();
+    });
     test('open insert', () async {
       final scenario = startScenario([
         protocolOpenStep,

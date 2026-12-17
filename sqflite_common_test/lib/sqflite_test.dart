@@ -122,6 +122,16 @@ abstract class SqfliteTestContext {
   /// in a transaction kept open across calls (`beginTransaction`), which
   /// sqlite_async cannot do.
   bool get supportsOnDowngradeDelete;
+
+  /// True if a transaction that SQLite ended by itself (an `INSERT OR
+  /// ROLLBACK` conflict for example) is detected: the next call in the
+  /// transaction fails with a `transaction_closed` error, and the transaction
+  /// then ends without error.
+  ///
+  /// Not with sqlite_async (`sqflite_common_ffi_async`) yet: the next call
+  /// and the end of the transaction fail with `Transaction rolled back by
+  /// earlier statement`.
+  bool get supportsTransactionClosedDetection;
 }
 
 /// sqflite test context mixin.
@@ -157,6 +167,9 @@ mixin SqfliteTestContextMixin implements SqfliteTestContext {
 
   @override
   bool get supportsOnDowngradeDelete => true;
+
+  @override
+  bool get supportsTransactionClosedDetection => true;
 
   /// FFI implementation is strict
   @override

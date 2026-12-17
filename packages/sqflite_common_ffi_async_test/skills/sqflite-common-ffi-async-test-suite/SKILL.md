@@ -7,9 +7,9 @@ description: >-
   shared suite), building the SqfliteTestContext (SqfliteLocalTestContext and
   the flags of what sqlite_async cannot do: supportsInvokeMethod,
   supportsManualTransaction, supportsMultipleStatements, supportsLockWarning,
-  supportsForeignKeysPragma, supportsOnDowngradeDelete, supportsConcurrentRead,
-  supportsUri), databaseFactoryFfiAsync / databaseFactoryFfiAsyncTest, and
-  @TestOn('vm').
+  supportsForeignKeysPragma, supportsOnDowngradeDelete,
+  supportsTransactionClosedDetection, supportsConcurrentRead, supportsUri),
+  databaseFactoryFfiAsync / databaseFactoryFfiAsyncTest, and @TestOn('vm').
 ---
 
 # Shared test suite for the ffi async factory (sqflite_common_ffi_async_test)
@@ -58,6 +58,9 @@ the flags of the test context.
     action fails at once (a `LockError`) instead of waiting for it.
   * `supportsOnDowngradeDelete => false`: `onDatabaseDowngradeDelete` is not
     supported yet (it needs a transaction kept open across calls).
+  * `supportsTransactionClosedDetection => false`: once SQLite ended a
+    transaction by itself, the next call fails with sqlite_async's own error,
+    not `transaction_closed` (not detected yet).
 * The busy commit tests skip themselves in WAL journal mode (the sqlite_async
   default): a reader does not block a COMMIT there.
 * Factory: `databaseFactoryFfiAsync` from
@@ -116,6 +119,9 @@ class SqfliteFfiAsyncTestContext extends SqfliteLocalTestContext {
 
   @override
   bool get supportsOnDowngradeDelete => false;
+
+  @override
+  bool get supportsTransactionClosedDetection => false;
 }
 
 void main() {

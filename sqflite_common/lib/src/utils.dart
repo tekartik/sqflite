@@ -17,11 +17,18 @@ int? parseInt(Object? object) {
 /// To deprecated since 1.1.7
 bool debugModeOn = false;
 
+/// `ROLLBACK [TRANSACTION] TO [SAVEPOINT] name` only rewinds to a savepoint,
+/// the transaction stays open.
+/// See https://sqlite.org/lang_savepoint.html
+final _rollbackToSavepointRegExp = RegExp(r'^rollback(\s+transaction)?\s+to\b');
+
 /// True if entering, false if leaving, null otherwise.
 bool? getSqlInTransactionArgument(String sql) {
   final lowerSql = sql.trim().toLowerCase();
   if (lowerSql.startsWith('begin')) {
     return true;
+  } else if (_rollbackToSavepointRegExp.hasMatch(lowerSql)) {
+    return null;
   } else if (lowerSql.startsWith('commit') ||
       // `END` (optionally `END TRANSACTION`) is a synonym for `COMMIT` in
       // SQLite, so it also leaves the current transaction.

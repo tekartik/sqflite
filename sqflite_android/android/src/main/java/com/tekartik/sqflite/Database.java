@@ -51,6 +51,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
@@ -60,6 +61,9 @@ class Database {
     // 2022-09-14 experiments show several corruption issue.
     final static boolean WAL_ENABLED_BY_DEFAULT = false;
     private static final String WAL_ENABLED_META_NAME = "com.tekartik.sqflite.wal_enabled";
+    // ROLLBACK [TRANSACTION] TO [SAVEPOINT] name
+    private static final Pattern ROLLBACK_TO_SAVEPOINT_PATTERN =
+            Pattern.compile("\\s*rollback(\\s+transaction)?\\s+to\\b", Pattern.CASE_INSENSITIVE);
     static private Boolean walGloballyEnabled;
     final boolean singleInstance;
     @NonNull
@@ -517,10 +521,26 @@ class Database {
         }
     }
 
+    /**
+     * Before Android 9 (API 28), SQLiteSession handles any statement starting with ROLLBACK as the
+     * end of the transaction, so ROLLBACK TO a savepoint rolls back the whole transaction. Later
+     * versions do too unless TO has a space on both sides.
+     *
+     * @return the statement with a leading ';' in this case so that it reaches SQLite
+     */
+    @NonNull
+    private static String fixRollbackToSavepoint(@NonNull String sql) {
+        if (DatabaseUtils.getSqlStatementType(sql) == DatabaseUtils.STATEMENT_ABORT
+                && ROLLBACK_TO_SAVEPOINT_PATTERN.matcher(sql).lookingAt()) {
+            return ";" + sql;
+        }
+        return sql;
+    }
+
     private void execSQL(@NonNull SqlCommand command) {
         SQLiteDatabase db = getWritableDatabase();
         try {
-            db.execSQL(command.getSql(), command.getSqlArguments());
+            db.execSQL(fixRollbackToSavepoint(command.getSql()), command.getSqlArguments());
         } catch (SQLiteException e) {
             // execSQL fails when a PRAGMA returns a row (journal_mode, locking_mode...):
             // "Queries can be performed using SQLiteDatabase query or rawQuery methods only."
