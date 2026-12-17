@@ -1,0 +1,132 @@
+# sqflite_common_test and the plugin only tests on the sqflite plugin
+# (packages_flutter/sqflite_plugin_test_app, its integration test), on an
+# Android emulator, an iOS simulator and macOS.
+name: Plugin integration tests
+on:
+  push:
+    # Not on tags
+    branches:
+      - '**'
+    # The plugin, the packages the test app runs and its tools only (a
+    # pattern with ! excludes, paths and paths-ignore cannot be combined)
+    paths:
+      - 'sqflite/**'
+      - 'sqflite_android/**'
+      - 'sqflite_darwin/**'
+      - 'sqflite_platform_interface/**'
+      - 'sqflite_common/**'
+      - 'sqflite_common_test/**'
+      - 'packages_flutter/sqflite_example_common/**'
+      - 'packages_flutter/sqflite_plugin_test_app/**'
+      - 'sqflite_support/lib/**'
+      - 'sqflite_support/pubspec.yaml'
+      - '.github/workflows/run_ci_plugin_integration_test.yml'
+      - '!**.md'
+      - '!**/doc/**'
+  pull_request:
+    # The plugin, the packages the test app runs and its tools only (a
+    # pattern with ! excludes, paths and paths-ignore cannot be combined)
+    paths:
+      - 'sqflite/**'
+      - 'sqflite_android/**'
+      - 'sqflite_darwin/**'
+      - 'sqflite_platform_interface/**'
+      - 'sqflite_common/**'
+      - 'sqflite_common_test/**'
+      - 'packages_flutter/sqflite_example_common/**'
+      - 'packages_flutter/sqflite_plugin_test_app/**'
+      - 'sqflite_support/lib/**'
+      - 'sqflite_support/pubspec.yaml'
+      - '.github/workflows/run_ci_plugin_integration_test.yml'
+      - '!**.md'
+      - '!**/doc/**'
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 * * 0'  # every sunday at midnight
+
+jobs:
+  android:
+    name: Android emulator API ${{ matrix.api-level }} / flutter ${{ matrix.flutter }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ./packages_flutter/sqflite_plugin_test_app
+    strategy:
+      fail-fast: false
+      matrix:
+        flutter: [stable]
+        api-level: [34]
+    env:
+      # The emulator of android-emulator-runner (port 5554)
+      SQFLITE_TEST_DEVICE_ID: emulator-5554
+    steps:
+      - uses: actions/checkout@v7
+      # Hardware acceleration for the emulator
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: '17.x'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ matrix.flutter }}
+      - run: flutter --version
+      - run: flutter pub get
+      - run: dart run tool/flutter_create.dart
+      # Gradle and the native build before the emulator starts
+      - run: flutter build apk --debug -t integration_test/sqflite_plugin_test.dart
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: ./packages_flutter/sqflite_plugin_test_app
+          script: dart run tool/run_integration_tests.dart
+
+  ios:
+    name: iOS simulator / flutter ${{ matrix.flutter }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ./packages_flutter/sqflite_plugin_test_app
+    strategy:
+      fail-fast: false
+      matrix:
+        flutter: [stable]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ matrix.flutter }}
+      - run: flutter --version
+      - run: flutter pub get
+      # Boots an iPhone simulator of the latest iOS runtime of the runner
+      - run: dart run tool/run_integration_tests_ios_simulator.dart
+
+  macos:
+    name: macOS / flutter ${{ matrix.flutter }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ./packages_flutter/sqflite_plugin_test_app
+    strategy:
+      fail-fast: false
+      matrix:
+        flutter: [stable]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ matrix.flutter }}
+      - run: flutter --version
+      - run: flutter pub get
+      - run: dart run tool/run_integration_tests_host.dart
