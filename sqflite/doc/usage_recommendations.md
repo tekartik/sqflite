@@ -70,6 +70,8 @@ There is always a confusion between the 2 notions, although they have a differen
 Transaction:
 - A transaction is a SQLite concept (`BEGIN TRANSACTION`, `COMMIT`). In a transaction, you run SQL statements
  as you would do normally (i.e. you await each statement) but the changes are only effective on COMMIT
+- Start it with `db.transaction()`, never with `execute('BEGIN')` (see
+  [transactions and savepoints](transactions.md)).
 - A transaction is committed if the callback does not throw an error. If an error is thrown,
   the transaction is cancelled and the same error is rethrown. So to rollback a transaction one way is to throw an exception.
 

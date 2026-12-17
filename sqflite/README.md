@@ -167,6 +167,11 @@ path is only a name in the browser storage (IndexedDB, or OPFS opt-in, see
   `db.transaction((txn) async {...})` deadlocks (a warning is printed after 10
   seconds). `onCreate`, `onUpgrade` and `onDowngrade` already run in a
   transaction: use their `db` directly.
+* **Never run `BEGIN`, `COMMIT` or `ROLLBACK` yourself.** Use
+  `db.transaction()`: the other calls of the app wait for its end, and it rolls
+  back on error. A manual `BEGIN` fails on `sqflite_common_ffi_async`. To undo
+  part of a transaction, use a savepoint inside it, see
+  [transactions and savepoints](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/transactions.md).
 * **A schema change needs a version bump.** `onCreate` only runs when the
   database does not exist. Increment `version` and handle the change in
   `onUpgrade` for existing installs.
@@ -460,6 +465,13 @@ await database.transaction((txn) async {
   // The transaction will be committed
 });
 ```
+
+Never run `BEGIN`, `COMMIT` or `ROLLBACK` with `execute` yourself. To undo part
+of a transaction (a group of statements), use a savepoint inside it
+(`SAVEPOINT`, `ROLLBACK TO`, `RELEASE`), see
+[transactions and savepoints](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/transactions.md), which also lists the
+differences between the implementations.
+
 ### Batch support
 
 A `Batch` sends several statements to the native side in one call (no
@@ -554,6 +566,7 @@ completes). There are no concurrent reads: keep transactions short and use one o
 
 * [How to](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/how_to.md) guide
 * [Handling errors](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/handling_errors.md) (`DatabaseException`)
+* [Transactions and savepoints](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/transactions.md): never `BEGIN` yourself, differences between the implementations
 * [Opening an asset database](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/opening_asset_db.md)
 * [Notes about Desktop support](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/desktop_support.md)
 * [Notes about Encryption support](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/encryption_support.md)

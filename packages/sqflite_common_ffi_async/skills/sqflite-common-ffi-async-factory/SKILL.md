@@ -83,6 +83,20 @@ Future<void> main() async {
     web factory is unfinished (`getDatabasesPath`, `deleteDatabase`,
     `databaseExists` throw `UnimplementedError`).
   * After `close()`, any call fails with a `database_closed` error.
+  * Each call made outside `transaction()` runs in a transaction of its own:
+    `execute('BEGIN')` fails ("cannot start a transaction within a
+    transaction"), a `SAVEPOINT` outside `transaction()` is released at once
+    (the next `ROLLBACK TO` fails with "no such savepoint"; savepoints inside
+    `transaction()` work), `PRAGMA foreign_keys = ON` has no effect (in
+    `onConfigure` too), `onDatabaseDowngradeDelete` is not supported.
+  * One statement per `execute`: two fail ("unexpected trailing statement"),
+    nothing runs.
+  * When SQLite rolls back the transaction itself (`INSERT OR ROLLBACK`,
+    `RAISE(ROLLBACK)`), the next call and `transaction()` fail with
+    "Transaction rolled back by earlier statement" (elsewhere: the next call
+    fails with `transaction_closed`, `transaction()` completes).
+  * The comparison with the other implementations:
+    [transactions and savepoints](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/transactions.md).
 * For unit tests prefer `databaseFactoryFfi` from `sqflite_common_ffi` (see
   `sqflite-common-ffi-testing`) unless the test exercises `readTransaction`
   or concurrency behavior; then use `databaseFactoryFfiAsyncTest` with a
@@ -178,6 +192,8 @@ DatabaseFactory pickFactory() {
 ## Common mistakes
 
 * Writing inside `readTransaction`: throws. Use `transaction` for writes.
+* Running `BEGIN` / `COMMIT` with `execute` (it fails here, and is a mistake
+  with every implementation): use `transaction`.
 * Expecting concurrent reads from `readTransaction` with `databaseFactoryFfi`
   or the `sqflite` plugin: there it is a normal transaction, run after the
   current one.

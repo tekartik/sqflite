@@ -137,6 +137,7 @@ await db.transaction((txn) async {
 * When an error is thrown during a transaction, the action is cancelled right away and previous commands in the transaction are reverted,
 * No other concurrent modification on the database (even from an outside process) can happen during a transaction,
 * The inner part of the transaction is called only once, it is up to the developer to handle a try-again loop - assuming it can succeed at some point.
+* Never run `BEGIN`, `COMMIT` or `ROLLBACK` yourself with `execute`, use `transaction`. To undo part of a transaction, use a savepoint inside it: see [transactions and savepoints](transactions.md).
 
 ## Parameters
 

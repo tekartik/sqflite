@@ -4,7 +4,8 @@ description: >-
   Use when reading or writing rows with package:sqflite: execute, insert,
   query, update, delete and their raw variants (rawInsert, rawQuery,
   rawUpdate, rawDelete), where/whereArgs binding, ConflictAlgorithm (upsert
-  with replace/ignore), transaction (txn) and rollback, Batch commit/apply,
+  with replace/ignore), transaction (txn), rollback and savepoints (never a
+  manual BEGIN/COMMIT), Batch commit/apply,
   queryCursor/queryIterate for large results, SqfliteSqlCommand, supported
   column types (int, num, String, Uint8List, no bool/DateTime), reserved-name
   escaping (escapeName), Sqflite.firstIntValue for COUNT(*), and
@@ -105,6 +106,19 @@ Future<List<Map<String, Object?>>> pendingTodos(Database db) =>
 * `db.readTransaction(...)` is experimental; on sqflite it is a normal
   transaction that is always rolled back. Use `transaction` unless you are on
   an implementation that documents it.
+* Never run `BEGIN`, `COMMIT`, `ROLLBACK` or `END` with `execute`: the other
+  calls of the app would run inside that transaction, an error leaves it open,
+  and `sqflite_common_ffi_async` refuses the `BEGIN` ("cannot start a
+  transaction within a transaction"). Always `db.transaction()`.
+* To undo part of a transaction, use a savepoint inside it:
+  `txn.execute('SAVEPOINT name')`, `ROLLBACK TO name` (undoes since the
+  savepoint, the transaction stays open), `RELEASE name`. Not outside
+  `transaction()` (on `sqflite_common_ffi_async` the savepoint is released at
+  once). A single failed statement needs none: SQLite already undid it.
+* Some errors make SQLite roll back the whole transaction (`INSERT OR
+  ROLLBACK`, `RAISE(ROLLBACK)`, disk full): the next call on `txn` fails. Do
+  not swallow these errors, `transaction()` would return normally with nothing
+  saved.
 
 ### Batches
 
@@ -121,7 +135,7 @@ Future<List<Map<String, Object?>>> pendingTodos(Database db) =>
   `COMMIT` of the enclosing transaction. Inside `onCreate` / `onUpgrade` the
   same applies.
 * `batch.apply()` runs the statements without a transaction; use `commit()`
-  unless you manage `BEGIN`/`COMMIT` yourself.
+  (or `txn.batch()` in a transaction), never `BEGIN`/`COMMIT` by hand.
 * A batch is a list of statements decided up front; if a later statement
   depends on a query result, use a `transaction` instead.
 
@@ -403,6 +417,8 @@ Future<List<Map<String, Object?>>> safeQuery(Database db) async {
 
 * Using `db` instead of `txn` inside `transaction()`: deadlock, then the
   10 s "database has been locked" warning.
+* `execute('BEGIN')` / `execute('COMMIT')` instead of `db.transaction()`, or a
+  `SAVEPOINT` outside a transaction.
 * `whereArgs: [list]` for an `IN` clause, or `'col = ?'` with `[null]`.
 * Storing `bool`, `DateTime`, `List` (including `List<int>` for a blob) or
   `Map` values directly.
@@ -420,5 +436,7 @@ Future<List<Map<String, Object?>>> safeQuery(Database db) async {
 
 See [references/sql.md](references/sql.md) for the escaped keyword list, the
 supported-type table, `escapeName`/`unescapeName`, `SqfliteSqlCommand`
-factories and the `sqlite_master` recipes. Opening and migrating: see the
+factories and the `sqlite_master` recipes. Savepoints and the differences
+between the implementations:
+[doc/transactions.md](https://github.com/tekartik/sqflite/blob/master/sqflite/doc/transactions.md). Opening and migrating: see the
 `sqflite-open-database` skill.
