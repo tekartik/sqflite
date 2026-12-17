@@ -27,7 +27,7 @@ connected, or the one picked in the list.
 ```bash
 dart run tool/run_integration_tests.dart
 # On an iPhone simulator (macOS only), booted when none is; a run stuck for
-# 15 min is killed and run again once with -v
+# 15 min is killed and run again once with -v (-v: the first run too, as the CI)
 dart run tool/run_integration_tests_ios_simulator.dart
 # On the host (linux, macos or windows; macOS is the only desktop the sqflite
 # plugin implements)

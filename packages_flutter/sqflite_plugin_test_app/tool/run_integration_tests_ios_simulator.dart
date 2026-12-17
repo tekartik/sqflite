@@ -18,11 +18,15 @@ const testsTimeout = Duration(minutes: 15);
 ///
 /// A run stuck for [testsTimeout] is killed and run again once, verbose (-v),
 /// to see where it waits. A failed test fails at once.
-Future<void> main() async {
+///
+/// `-v` (`--verbose`): the first run is verbose too (the CI, to see where the
+/// stuck runs wait).
+Future<void> main(List<String> arguments) async {
+  var verbose = arguments.contains('-v') || arguments.contains('--verbose');
   await flutterCreate();
   var udid = await iosSimulatorBoot();
   var command = 'flutter test integration_test -d $udid';
-  if (await runOrTimeout(command)) {
+  if (await runOrTimeout(verbose ? '$command -v' : command)) {
     return;
   }
   stderr.writeln(
