@@ -392,7 +392,6 @@ public class SqflitePlugin implements FlutterPlugin, MethodCallHandler {
         synchronized (databaseMapLocker) {
             // Create worker pool if necessary
             startWorkerPoolIfNeeded(database);
-            database.databaseWorkerPool = databaseWorkerPool;
             if (LogLevel.hasSqlLevel(database.logLevel)) {
                 Log.d(TAG, database.getThreadLogPrefix() + "opened " + databaseId + " " + path);
             }

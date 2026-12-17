@@ -74,8 +74,6 @@ class Database {
     /// Delayed operations not in the current transaction.
     final List<QueuedOperation> noTransactionOperationQueue = new ArrayList<>();
     final Map<Integer, SqfliteCursor> cursors = new HashMap<>();
-    // Set by plugin
-    public DatabaseWorkerPool databaseWorkerPool;
     @Nullable
     SQLiteDatabase sqliteDatabase;
     private int transactionDepth = 0;
@@ -251,6 +249,12 @@ class Database {
         return results;
     }
 
+    // Run the operations queued during the transaction once it is over.
+    //
+    // Always in the task that ended the transaction (as darwin does), never posted: the client
+    // gets the result of the COMMIT or ROLLBACK first, a close it sends then is posted to the same
+    // worker, before a posted run of the queue. The close task stops the worker pool when no
+    // database is left, dropping that run: the queued calls were never answered.
     private void runQueuedOperations() {
         while (!noTransactionOperationQueue.isEmpty()) {
             if (currentTransactionId != null) {
@@ -262,13 +266,6 @@ class Database {
         }
     }
 
-    // run queued action asynchronously once the transaction is over
-    private void postQueuedOperationsIfNotInTransaction() {
-        if (currentTransactionId == null && !noTransactionOperationQueue.isEmpty()) {
-            databaseWorkerPool.post(this, this::runQueuedOperations);
-        }
-    }
-
     private void wrapSqlOperationHandler(final @NonNull Operation operation, Runnable r) {
         Integer transactionId = operation.getTransactionId();
         if (currentTransactionId == null) {
@@ -276,7 +273,7 @@ class Database {
             r.run();
         } else if (transactionId != null && (transactionId.equals(currentTransactionId) || transactionId == TRANSACTION_ID_FORCE)) {
             r.run();
-            postQueuedOperationsIfNotInTransaction();
+            runQueuedOperations();
 
         } else {
             // Queue for later
@@ -741,7 +738,7 @@ class Database {
                         // we stop at the first error
                         operation.handleError(result);
                         // The transaction might have been rolled back by SQLite
-                        postQueuedOperationsIfNotInTransaction();
+                        runQueuedOperations();
                         return;
                     }
                     break;
@@ -755,7 +752,7 @@ class Database {
                         // we stop at the first error
                         operation.handleError(result);
                         // The transaction might have been rolled back by SQLite
-                        postQueuedOperationsIfNotInTransaction();
+                        runQueuedOperations();
                         return;
                     }
                     break;
@@ -769,7 +766,7 @@ class Database {
                         // we stop at the first error
                         operation.handleError(result);
                         // The transaction might have been rolled back by SQLite
-                        postQueuedOperationsIfNotInTransaction();
+                        runQueuedOperations();
                         return;
                     }
                     break;
@@ -784,7 +781,7 @@ class Database {
                         // we stop at the first error
                         operation.handleError(result);
                         // The transaction might have been rolled back by SQLite
-                        postQueuedOperationsIfNotInTransaction();
+                        runQueuedOperations();
                         return;
                     }
                     break;

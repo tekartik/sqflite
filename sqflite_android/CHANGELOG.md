@@ -1,3 +1,8 @@
+## 2.4.8
+
+* Calls made during a transaction are answered when the database is closed right after the
+  transaction (they could hang when the close came first).
+
 ## 2.4.7
 
 * `androidWalEnabled` open parameter: write-ahead logging managed by Android
