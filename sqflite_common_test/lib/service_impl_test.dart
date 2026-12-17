@@ -93,5 +93,5 @@ void run(SqfliteTestContext context) {
         null,
       ]);
     });
-  });
+  }, skip: !context.supportsInvokeMethod);
 }

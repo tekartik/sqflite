@@ -549,7 +549,7 @@ void run(SqfliteTestContext context) {
       );
       expect(onOpened, true);
       await database.close();
-    });
+    }, skip: !context.supportsOnDowngradeDelete);
 
     test('Version 0 callback', () async {
       // await utils.devSetDebugModeOn(false);
@@ -596,6 +596,9 @@ void run(SqfliteTestContext context) {
       verify(openCallbacks.onDowngradeCalled, 'onDowngradCalled $step');
       await db.close();
 
+      if (!context.supportsOnDowngradeDelete) {
+        return;
+      }
       openCallbacks.onDowngrade = onDatabaseDowngradeDelete;
       var configureCount = 0;
       var callback = openCallbacks.onConfigure;
@@ -1025,7 +1028,7 @@ void run(SqfliteTestContext context) {
       } finally {
         await db.close();
       }
-    });
+    }, skip: !context.supportsManualTransaction);
 
     test('multiple open different database', () async {
       // await context.devSetDebugModeOn(true);

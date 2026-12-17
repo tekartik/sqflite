@@ -828,6 +828,20 @@ void run(SqfliteTestContext context) {
     test('Dead lock safe', () async {
       var path = await context.initDeleteDb('dead_lock_safe.db');
       var db = await factory.openDatabase(path);
+      if (!context.supportsLockWarning) {
+        // The call fails at once instead of waiting for the transaction.
+        try {
+          await expectLater(
+            db
+                .transaction((txn) => db.getVersion())
+                .timeout(const Duration(milliseconds: 1500)),
+            throwsA(isA<DatabaseException>()),
+          );
+        } finally {
+          await db.close();
+        }
+        return;
+      }
 
       // Needed for ffi
       var useTimeout = true;

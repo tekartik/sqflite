@@ -404,7 +404,7 @@ INSERT INTO test (value) VALUES (10);
       } finally {
         await db.close();
       }
-    }, skip: noMultipleStatement);
+    }, skip: noMultipleStatement || !context.supportsMultipleStatements);
 
     test('Issue#107', () async {
       // Sqflite.devSetDebugModeOn(true);

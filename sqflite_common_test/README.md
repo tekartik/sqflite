@@ -70,6 +70,11 @@ Platforms:
   default to the conservative value): `supportsUri`, `supportsWithoutRowId`,
   `supportsDeadLock`, `supportsConcurrentRead`, `supportsMultipleInstances`,
   `supportsRecoveredInTransaction`, `strict`, `isPlugin`.
+* Flags of what an implementation cannot do, `true` by default:
+  `supportsForeignKeysPragma`, `supportsInvokeMethod`,
+  `supportsManualTransaction`, `supportsMultipleStatements`,
+  `supportsLockWarning`, `supportsOnDowngradeDelete` (see their doc in
+  `sqflite_test.dart`).
 * `all_test.dart` `run(context)`: the whole suite. Each suite library
   (`raw_test.dart`, `batch_test.dart`, `open_test.dart`,
   `transaction_test.dart`, `type_test.dart`, `exception_test.dart`...) also

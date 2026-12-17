@@ -62,13 +62,25 @@ void run(SqfliteTestContext context) {
         step1.complete();
 
         await step2.future;
-        try {
-          await db
-              .rawQuery('SELECT COUNT(*) FROM Test')
-              .timeout(const Duration(seconds: 1));
-          throw 'should fail';
-        } catch (e) {
-          expect(e is TimeoutException, true);
+        if (context.supportsConcurrentRead) {
+          // Not blocked by the transaction, its insert not visible yet.
+          expect(
+            utils.firstIntValue(
+              await db
+                  .rawQuery('SELECT COUNT(*) FROM Test')
+                  .timeout(const Duration(seconds: 1)),
+            ),
+            0,
+          );
+        } else {
+          try {
+            await db
+                .rawQuery('SELECT COUNT(*) FROM Test')
+                .timeout(const Duration(seconds: 1));
+            throw 'should fail';
+          } catch (e) {
+            expect(e is TimeoutException, true);
+          }
         }
 
         step3.complete();
@@ -118,13 +130,25 @@ void run(SqfliteTestContext context) {
         step1.complete();
 
         await step2.future;
-        try {
-          await db
-              .rawQuery('SELECT COUNT(*) FROM Test')
-              .timeout(const Duration(seconds: 1));
-          throw 'should fail';
-        } catch (e) {
-          expect(e is TimeoutException, true);
+        if (context.supportsConcurrentRead) {
+          // Not blocked by the transaction, its insert not visible yet.
+          expect(
+            utils.firstIntValue(
+              await db
+                  .rawQuery('SELECT COUNT(*) FROM Test')
+                  .timeout(const Duration(seconds: 1)),
+            ),
+            0,
+          );
+        } else {
+          try {
+            await db
+                .rawQuery('SELECT COUNT(*) FROM Test')
+                .timeout(const Duration(seconds: 1));
+            throw 'should fail';
+          } catch (e) {
+            expect(e is TimeoutException, true);
+          }
         }
 
         step3.complete();
@@ -607,7 +631,7 @@ void run(SqfliteTestContext context) {
       } finally {
         await db.close();
       }
-    });
+    }, skip: !context.supportsForeignKeysPragma);
 
     group('failed rollback', () {
       // The action ends the transaction itself, so the ROLLBACK ending the
@@ -691,6 +715,13 @@ void run(SqfliteTestContext context) {
         var db = await factory.openDatabase(path);
         Database? reader;
         try {
+          var journalMode = (await db.rawQuery(
+            'PRAGMA journal_mode',
+          )).first.values.first;
+          if ('$journalMode'.toLowerCase() == 'wal') {
+            markTestSkipped('WAL journal mode: a reader does not block COMMIT');
+            return;
+          }
           await db.execute(
             'CREATE TABLE Test (id INTEGER PRIMARY KEY, name TEXT)',
           );
@@ -830,7 +861,7 @@ void run(SqfliteTestContext context) {
           await writer?.close();
           await db.close();
         }
-      });
+      }, skip: !context.supportsManualTransaction);
       // Multiple connections on the same file, native plugins (default busy
       // timeouts, BEGIN on a read-only connection) not verified.
     }, skip: context.isPlugin || !context.supportsMultipleInstances);

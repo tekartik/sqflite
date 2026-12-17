@@ -473,7 +473,8 @@ void run(SqfliteTestContext? context) {
       await db.close();
       scenario.end();
     });
-  });
+    // The mock implementation (no context) runs the protocol.
+  }, skip: context != null && !context.supportsInvokeMethod);
 }
 
 /// Scenario test data.

@@ -496,7 +496,7 @@ CREATE TABLE Product (
         );
         await db.close();
       }
-    }, skip: noLoggerTest);
+    }, skip: noLoggerTest || !context.supportsInvokeMethod);
 
     test('BLOB lookup', () async {
       final db = await openDatabase(

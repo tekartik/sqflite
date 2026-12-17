@@ -178,7 +178,7 @@ void run(SqfliteTestContext context, {bool noManualTransactionTest = false}) {
       ]);
 
       await db.close();
-    }, skip: noManualTransactionTest);
+    }, skip: noManualTransactionTest || !context.supportsManualTransaction);
 
     test('Batch continue on error', () async {
       //await Sqflite.devSetDebugModeOn();
