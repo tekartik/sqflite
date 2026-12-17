@@ -214,4 +214,141 @@ void main() {
       await db.close();
     });
   });
+
+  /// The behaviors of the other implementations (sqflite_common_test).
+  group('as the other implementations', () {
+    late String dir;
+    setUpAll(() async {
+      dir = join(await databaseFactory.getDatabasesPath(), 'ffi_async_compat');
+      await Directory(dir).create(recursive: true);
+    });
+    Future<Database> openTestDb(String name) async {
+      var path = join(dir, name);
+      await databaseFactory.deleteDatabase(path);
+      return databaseFactory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, version) async {
+            await db.execute('CREATE TABLE Test (id INTEGER PRIMARY KEY)');
+          },
+        ),
+      );
+    }
+
+    test('transaction action error kept', () async {
+      var db = await openTestDb('action_error.db');
+      try {
+        // Not wrapped as a database exception.
+        await expectLater(
+          db.transaction<void>((txn) async {
+            await txn.insert('Test', {'id': 1});
+            throw _MyException();
+          }),
+          throwsA(isA<_MyException>()),
+        );
+        expect(await db.query('Test'), isEmpty);
+        // Ended by the action, the ROLLBACK after it fails.
+        await expectLater(
+          db.transaction<void>((txn) async {
+            await txn.insert('Test', {'id': 1});
+            await txn.execute('ROLLBACK');
+            throw StateError('action');
+          }),
+          throwsA(isA<StateError>()),
+        );
+        await db.transaction((txn) async {
+          await txn.insert('Test', {'id': 2});
+        });
+        expect(await db.query('Test'), [
+          {'id': 2},
+        ]);
+      } finally {
+        await db.close();
+      }
+    });
+
+    test('readTransaction', () async {
+      var db = await openTestDb('read_transaction.db');
+      try {
+        // Ended by the action, its result is kept.
+        var result = await db.readTransaction((txn) async {
+          await txn.execute('ROLLBACK');
+          return 42;
+        });
+        expect(result, 42);
+        // A write fails as a database exception.
+        await expectLater(
+          db.readTransaction((txn) => txn.insert('Test', {'id': 1})),
+          throwsA(isA<DatabaseException>()),
+        );
+        await expectLater(
+          db.readTransaction((txn) => txn.execute('DELETE FROM Test')),
+          throwsA(isA<DatabaseException>()),
+        );
+        expect(await db.readTransaction((txn) => txn.query('Test')), isEmpty);
+      } finally {
+        await db.close();
+      }
+    });
+
+    test('sql in the error', () async {
+      var db = await openTestDb('sql_in_error.db');
+      try {
+        await db.rawInsert('INSERT INTO Test (id) VALUES (1)', [2]);
+        fail('should fail');
+      } on DatabaseException catch (e) {
+        expect(
+          e.toString(),
+          contains("sql 'INSERT INTO Test (id) VALUES (1)'"),
+        );
+      } finally {
+        await db.close();
+      }
+    });
+
+    test('open failed', () async {
+      // A file as the parent directory.
+      var parent = join(dir, 'not_a_dir');
+      await File(parent).writeAsString('');
+      try {
+        await databaseFactory.openDatabase(join(parent, 'test.db'));
+        fail('should fail');
+      } on DatabaseException catch (e) {
+        expect(e.isOpenFailedError(), isTrue, reason: '$e');
+      }
+    });
+
+    test('close waits for the calls made before', () async {
+      var db = await openTestDb('close_waits.db');
+      var queryFuture = db.rawQuery(
+        'WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM cnt'
+        ' LIMIT 1000000) SELECT COUNT(*) AS count FROM cnt',
+      );
+      // Not awaited before the query ends.
+      var closeFuture = db.close();
+      expect(await queryFuture, [
+        {'count': 1000000},
+      ]);
+      await closeFuture;
+    });
+
+    test('close in a transaction', () async {
+      var db = await openTestDb('close_in_transaction.db');
+      // Does not wait for its own transaction (no TimeoutException).
+      try {
+        await db
+            .transaction((txn) async {
+              await txn.insert('Test', {'id': 1});
+              await db.close();
+            })
+            .timeout(const Duration(seconds: 10));
+      } on DatabaseException catch (_) {
+        // Closed during the transaction.
+      }
+      expect(db.isOpen, isFalse);
+    });
+  });
 }
+
+class _MyException implements Exception {}

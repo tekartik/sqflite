@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 //import 'dart:io';
 
@@ -25,24 +26,31 @@ abstract class SqfliteDatabaseFfiAsyncBase extends SqfliteDatabaseBase {
   @protected
   late sqlite_async.SqliteDatabase ffiAsyncDatabase;
 
+  /// The calls in progress, close waits for them.
+  final _pendingCalls = <Future<void>>{};
+
+  /// Zone value key: the database whose transaction action runs.
+  static final _transactionZoneKey = Object();
+
+  /// True when called from a transaction action of this database.
+  bool get _inTransactionAction => Zone.current[_transactionZoneKey] == this;
+
   @override
   Future<T> transaction<T>(
     Future<T> Function(Transaction txn) action, {
     bool? exclusive,
   }) async {
     checkNotClosed();
-    return _wrapFfiAsyncCall(() async {
-      if (openTransaction is SqfliteFfiAsyncTransaction) {
-        var sqfliteTxn = openTransaction as SqfliteFfiAsyncTransaction;
-        var result = await action(sqfliteTxn);
-        return result;
-      }
-      return await ffiAsyncDatabase.writeTransaction((wc) async {
-        var txn = SqfliteFfiAsyncTransaction(this, wc);
-        var result = await action(txn);
-        return result;
-      });
-    });
+    if (openTransaction is SqfliteFfiAsyncTransaction) {
+      // During open, in its transaction.
+      return await action(openTransaction as SqfliteFfiAsyncTransaction);
+    }
+    return _runTransaction(
+      action,
+      (callback) => ffiAsyncDatabase.writeTransaction(
+        (wc) => callback(SqfliteFfiAsyncTransaction(this, wc)),
+      ),
+    );
   }
 
   @override
@@ -50,18 +58,65 @@ abstract class SqfliteDatabaseFfiAsyncBase extends SqfliteDatabaseBase {
     Future<T> Function(Transaction txn) action,
   ) async {
     checkNotClosed();
-    return _wrapFfiAsyncCall(() async {
-      if (openTransaction is SqfliteFfiAsyncTransaction) {
-        var sqfliteTxn = openTransaction as SqfliteFfiAsyncTransaction;
-        var result = await action(sqfliteTxn);
-        return result;
-      }
-      return await ffiAsyncDatabase.readTransaction((wc) async {
-        var txn = SqfliteFfiAsyncReadTransaction(this, wc);
-        var result = await action(txn);
-        return result;
+    if (openTransaction is SqfliteFfiAsyncTransaction) {
+      // During open, in its transaction.
+      return await action(openTransaction as SqfliteFfiAsyncTransaction);
+    }
+    return _runTransaction(
+      action,
+      (callback) => ffiAsyncDatabase.readTransaction(
+        (rc) => callback(SqfliteFfiAsyncReadTransaction(this, rc)),
+      ),
+      keepResult: true,
+    );
+  }
+
+  /// Runs [action] in the transaction of [runTransaction], which calls its
+  /// callback with the transaction.
+  ///
+  /// As the other implementations, an error thrown by [action] reaches the
+  /// caller as is (a ROLLBACK failing after it, as the action ended the
+  /// transaction itself, is ignored by sqlite_async), the errors of the
+  /// transaction itself (BEGIN, COMMIT) are database exceptions.
+  ///
+  /// With [keepResult] (read transaction, nothing to commit), the result of
+  /// [action] is returned even when ending the transaction fails (the action
+  /// ended it itself).
+  Future<T> _runTransaction<T>(
+    Future<T> Function(Transaction txn) action,
+    Future<T> Function(Future<T> Function(SqfliteTransaction txn) callback)
+    runTransaction, {
+    bool keepResult = false,
+  }) async {
+    Object? actionError;
+    StackTrace? actionStackTrace;
+    var actionDone = false;
+    T? actionResult;
+    try {
+      return await runTransaction((txn) async {
+        try {
+          var result = await runZoned(
+            () => action(txn),
+            zoneValues: {_transactionZoneKey: this},
+          );
+          actionResult = result;
+          actionDone = true;
+          return result;
+        } catch (e, st) {
+          actionError = e;
+          actionStackTrace = st;
+          rethrow;
+        }
       });
-    });
+    } catch (e, st) {
+      if (actionError != null) {
+        Error.throwWithStackTrace(actionError!, actionStackTrace!);
+      }
+      if (keepResult && actionDone) {
+        return actionResult as T;
+      }
+      Error.throwWithStackTrace(ffiWrapAnyException(e), st);
+    }
   }
 
   Future<List<Map<String, Object?>>> _select(
@@ -79,9 +134,13 @@ abstract class SqfliteDatabaseFfiAsyncBase extends SqfliteDatabaseBase {
     String sql,
     List<Object?>? arguments,
   ) async {
-    return _wrapFfiAsyncCall(() {
-      return _select(_readContext(txn), sql, arguments);
-    });
+    return _wrapFfiAsyncCall(
+      () {
+        return _select(_readContext(txn), sql, arguments);
+      },
+      sql: sql,
+      arguments: arguments,
+    );
   }
 
   /// Execute a raw SELECT command by page.
@@ -94,21 +153,41 @@ abstract class SqfliteDatabaseFfiAsyncBase extends SqfliteDatabaseBase {
     int pageSize,
   ) {
     // Errors wrapped like txnRawQuery.
-    return _wrapFfiAsyncCall(() async {
-      var results = await _select(_readContext(txn), sql, arguments);
-      return SqfliteQueryCursor(this, txn, null, results);
-    });
+    return _wrapFfiAsyncCall(
+      () async {
+        var results = await _select(_readContext(txn), sql, arguments);
+        return SqfliteQueryCursor(this, txn, null, results);
+      },
+      sql: sql,
+      arguments: arguments,
+    );
   }
 
   List<Object?> _fixArguments(List<Object?>? arguments) {
     return arguments ?? const <Object?>[];
   }
 
-  Future<T> _wrapFfiAsyncCall<T>(Future<T> Function() action) async {
+  /// Runs [action], its error as a database exception, with [sql] and
+  /// [arguments] when given (as the other implementations).
+  Future<T> _wrapFfiAsyncCall<T>(
+    Future<T> Function() action, {
+    String? sql,
+    List<Object?>? arguments,
+  }) async {
+    var pending = Completer<void>();
+    _pendingCalls.add(pending.future);
     try {
       return await action();
-    } catch (e) {
-      throw ffiWrapAnyException(e);
+    } catch (e, st) {
+      var exception = ffiWrapAnyException(e);
+      if (sql != null) {
+        exception.sql ??= sql;
+        exception.sqlArguments ??= arguments;
+      }
+      Error.throwWithStackTrace(exception, st);
+    } finally {
+      _pendingCalls.remove(pending.future);
+      pending.complete();
     }
   }
 
@@ -132,16 +211,26 @@ abstract class SqfliteDatabaseFfiAsyncBase extends SqfliteDatabaseBase {
 
   Future<T> _writeTransaction<T>(
     SqfliteTransaction? txn,
-    Future<T> Function(sqlite_async.SqliteWriteContext writeContext) action,
-  ) {
+    Future<T> Function(sqlite_async.SqliteWriteContext writeContext) action, {
+    String? sql,
+    List<Object?>? arguments,
+  }) {
     if (txn == null) {
-      return _wrapFfiAsyncCall(() async {
-        return await ffiAsyncDatabase.writeTransaction(action);
-      });
+      return _wrapFfiAsyncCall(
+        () async {
+          return await ffiAsyncDatabase.writeTransaction(action);
+        },
+        sql: sql,
+        arguments: arguments,
+      );
     } else {
-      return _wrapFfiAsyncCall(() async {
-        return await action((txn as SqfliteFfiAsyncTransaction).writeContext);
-      });
+      return _wrapFfiAsyncCall(
+        () async {
+          return await action(_writeContext(txn));
+        },
+        sql: sql,
+        arguments: arguments,
+      );
     }
   }
 
@@ -153,10 +242,30 @@ abstract class SqfliteDatabaseFfiAsyncBase extends SqfliteDatabaseBase {
     bool? beginTransaction,
   }) {
     // devPrint('txnExecute $sql $arguments');
-    return _writeTransaction<T>(txn, (wc) async {
-      var result = await wc.execute(sql, _fixArguments(arguments));
-      return result as T;
-    });
+    if (txn is SqfliteFfiAsyncReadTransaction) {
+      // On its read-only connection: a write fails (SQLITE_READONLY), a
+      // pragma or a ROLLBACK runs.
+      return _wrapFfiAsyncCall(
+        () async {
+          var result = await txn.readContext.getAll(
+            sql,
+            _fixArguments(arguments),
+          );
+          return result as T;
+        },
+        sql: sql,
+        arguments: arguments,
+      );
+    }
+    return _writeTransaction<T>(
+      txn,
+      (wc) async {
+        var result = await wc.execute(sql, _fixArguments(arguments));
+        return result as T;
+      },
+      sql: sql,
+      arguments: arguments,
+    );
   }
 
   //}
@@ -188,9 +297,14 @@ abstract class SqfliteDatabaseFfiAsyncBase extends SqfliteDatabaseBase {
     List<Object?>? arguments,
   ) async {
     // devPrint('txnRawInsert $sql $arguments');
-    return _writeTransaction<int>(txn, (wc) async {
-      return _insert(wc, sql, arguments);
-    });
+    return _writeTransaction<int>(
+      txn,
+      (wc) async {
+        return _insert(wc, sql, arguments);
+      },
+      sql: sql,
+      arguments: arguments,
+    );
   }
 
   @override
@@ -272,10 +386,15 @@ abstract class SqfliteDatabaseFfiAsyncBase extends SqfliteDatabaseBase {
     String sql,
     List<Object?>? arguments,
   ) {
-    return _writeTransaction<int>(txn, (wc) async {
-      // Result is empty list
-      return await _updateOrDelete(wc, sql, arguments);
-    });
+    return _writeTransaction<int>(
+      txn,
+      (wc) async {
+        // Result is empty list
+        return await _updateOrDelete(wc, sql, arguments);
+      },
+      sql: sql,
+      arguments: arguments,
+    );
   }
 
   Future<int> _updateOrDelete(
@@ -306,9 +425,16 @@ abstract class SqfliteDatabaseFfiAsyncBase extends SqfliteDatabaseBase {
   /// closed first so that any later access fails with a database_closed error
   /// instead of reaching the underlying sqlite_async database while it is
   /// shutting down).
+  ///
+  /// As the other implementations, the calls made before close complete first
+  /// (sqlite_async would abort them), but when closing from a transaction
+  /// action, which they could wait for.
   @override
-  Future<void> invokeCloseDatabase(int databaseId) {
-    return ffiAsyncDatabase.close();
+  Future<void> invokeCloseDatabase(int databaseId) async {
+    if (!_inTransactionAction) {
+      await Future.wait(_pendingCalls.toList());
+    }
+    await ffiAsyncDatabase.close();
   }
 }
 
