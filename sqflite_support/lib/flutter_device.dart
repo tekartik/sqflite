@@ -122,3 +122,118 @@ Future<String> selectFlutterDeviceId({
     }
   }
 }
+
+/// An iOS simulator of `xcrun simctl list devices available --json`.
+class IosSimulatorInfo {
+  /// Udid, also its `flutter devices` id.
+  final String udid;
+
+  /// Name (`iPhone 16`).
+  final String name;
+
+  /// The iOS version of its runtime (`[18, 2]`).
+  final List<int> iosVersion;
+
+  /// True when booted.
+  final bool booted;
+
+  /// An iOS simulator.
+  IosSimulatorInfo({
+    required this.udid,
+    required this.name,
+    required this.iosVersion,
+    required this.booted,
+  });
+
+  /// An iPhone simulator.
+  bool get isIPhone => name.startsWith('iPhone');
+
+  @override
+  String toString() =>
+      '$name (iOS ${iosVersion.join('.')}, $udid${booted ? ', booted' : ''})';
+}
+
+final _iosRuntimeRegExp = RegExp(r'SimRuntime\.iOS-([\d-]+)$');
+
+/// The available iOS simulators of the json of `xcrun simctl list devices
+/// available --json` (the other runtimes, watchOS, tvOS... are left out).
+List<IosSimulatorInfo> iosSimulatorsFromSimctlJson(Map json) {
+  var simulators = <IosSimulatorInfo>[];
+  var devicesByRuntime = (json['devices'] as Map?) ?? const {};
+  for (var entry in devicesByRuntime.entries) {
+    var match = _iosRuntimeRegExp.firstMatch(entry.key as String);
+    if (match == null) {
+      continue;
+    }
+    var iosVersion = match.group(1)!.split('-').map(int.parse).toList();
+    for (var device in (entry.value as List).cast<Map>()) {
+      if (device['isAvailable'] == false) {
+        continue;
+      }
+      simulators.add(
+        IosSimulatorInfo(
+          udid: device['udid'] as String,
+          name: device['name'] as String,
+          iosVersion: iosVersion,
+          booted: device['state'] == 'Booted',
+        ),
+      );
+    }
+  }
+  return simulators;
+}
+
+int _compareVersions(List<int> a, List<int> b) {
+  for (var i = 0; i < a.length && i < b.length; i++) {
+    var diff = a[i] - b[i];
+    if (diff != 0) {
+      return diff;
+    }
+  }
+  return a.length - b.length;
+}
+
+/// The iPhone simulator to run on: the first booted one, otherwise the first
+/// one of the latest iOS runtime. Null when there is no iPhone simulator.
+IosSimulatorInfo? iosSimulatorPick(List<IosSimulatorInfo> simulators) {
+  var iPhones = simulators.where((simulator) => simulator.isIPhone).toList();
+  for (var simulator in iPhones) {
+    if (simulator.booted) {
+      return simulator;
+    }
+  }
+  IosSimulatorInfo? latest;
+  for (var simulator in iPhones) {
+    if (latest == null ||
+        _compareVersions(simulator.iosVersion, latest.iosVersion) > 0) {
+      latest = simulator;
+    }
+  }
+  return latest;
+}
+
+/// Boots the iPhone simulator of [iosSimulatorPick] (macOS only, Xcode
+/// installed) and waits until it is ready: its udid, the `flutter devices` id
+/// to run on (a fresh CI machine has none booted).
+Future<String> iosSimulatorBoot() async {
+  var result = await run(
+    'xcrun simctl list devices available --json',
+    verbose: false,
+  );
+  var simulators = iosSimulatorsFromSimctlJson(
+    jsonDecode(result.outText) as Map,
+  );
+  var simulator = iosSimulatorPick(simulators);
+  if (simulator == null) {
+    throw StateError(
+      'No iPhone simulator found: add one in Xcode (Window > Devices and'
+      ' Simulators) or with xcrun simctl create',
+    );
+  }
+  stdout.writeln('Simulator $simulator');
+  if (!simulator.booted) {
+    // Boots it (-b) and waits until it is ready.
+    await run('xcrun simctl bootstatus ${simulator.udid} -b');
+  }
+  return simulator.udid;
+}

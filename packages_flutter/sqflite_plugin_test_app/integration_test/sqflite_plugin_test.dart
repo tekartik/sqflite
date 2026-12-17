@@ -9,7 +9,7 @@ import 'package:sqflite_plugin_test_app/sqflite_plugin_only_test.dart';
 ///
 /// `flutter test integration_test -d <device id>`
 ///
-/// (tool/run_integration_test.dart picks the device).
+/// (tool/run_integration_tests.dart picks the device).
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   // A flutter_test group, so that the package:test tests declared inside are

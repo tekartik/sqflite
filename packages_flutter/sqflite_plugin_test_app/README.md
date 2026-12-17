@@ -25,13 +25,19 @@ connected, or the one picked in the list.
 ## Integration test (results and exit code on the host)
 
 ```bash
-dart run tool/run_integration_test.dart
+dart run tool/run_integration_tests.dart
+# On an iPhone simulator (macOS only), booted when none is
+dart run tool/run_integration_tests_ios_simulator.dart
 # On the host (linux, macos or windows; macOS is the only desktop the sqflite
 # plugin implements)
-dart run tool/run_integration_test_host.dart
+dart run tool/run_integration_tests_host.dart
 # or
 flutter test integration_test -d <device id>
 ```
+
+The CI runs it on an Android emulator, an iPhone simulator and macOS
+(`.github/workflows/run_ci_plugin_integration_test.yml` at the root of the
+repository).
 
 ## Console runner (results in the `flutter run` console)
 
