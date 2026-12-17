@@ -71,6 +71,10 @@ transactions, types, exceptions, WAL, protocol) in the calling test file.
   it fails at once), `supportsOnDowngradeDelete`
   (`onDatabaseDowngradeDelete`). Add a new one the same way, never reuse a
   flag that happens to single an implementation out.
+* A test in a skipped group: its own `skip` is `null` when it should run,
+  never `false` (`skip: flag ? null : 'reason'`). package:test lets a test's
+  `skip: false` override its group's skip: the plugin ran `failed commit
+  (busy) failed begin`, its lock left behind timed out the next tests.
   `isWeb`, `isAndroid`, `isIOS`, `isMacOS`, `isLinux`, `isWindows` come from
   the mixins; do not override them.
 * Always call the implementation initializer before `run()` (for ffi:

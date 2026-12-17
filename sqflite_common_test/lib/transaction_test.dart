@@ -861,7 +861,9 @@ void run(SqfliteTestContext context) {
           await writer?.close();
           await db.close();
         }
-      }, skip: !context.supportsManualTransaction);
+        // null, never false: a test's own skip false overrides the skip of its
+        // group (the plugin ran it).
+      }, skip: context.supportsManualTransaction ? null : 'manual BEGIN');
       // Multiple connections on the same file, native plugins (default busy
       // timeouts, BEGIN on a read-only connection) not verified.
     }, skip: context.isPlugin || !context.supportsMultipleInstances);
