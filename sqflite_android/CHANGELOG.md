@@ -2,6 +2,9 @@
 
 * Calls made during a transaction are answered when the database is closed right after the
   transaction (they could hang when the close came first).
+* `ROLLBACK TO` a savepoint no longer rolls back the whole transaction: before Android 9 (API 28)
+  it always did, on later versions when `TO` had no space on both sides (a line break for
+  example) (#1226, thanks to sikhunit10).
 
 ## 2.4.7
 
