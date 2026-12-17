@@ -1,3 +1,15 @@
+## 1.0.6
+
+* As the other implementations:
+  * an error thrown in a transaction reaches the caller as is (it was wrapped in a
+    `DatabaseException`),
+  * `execute` works in a `readTransaction` (on its read-only connection, a write fails), and its
+    result is kept when the action ends the transaction itself,
+  * errors carry their sql and arguments,
+  * an open error is an `open_failed` error (`isOpenFailedError()`),
+  * `close` lets the calls in progress complete (they were aborted), except when called from a
+    transaction action.
+
 ## 1.0.5
 
 * `deleteDatabase` of an open database closes it: opening it again reused the connections on the
