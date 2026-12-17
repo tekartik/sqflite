@@ -979,7 +979,7 @@ void run(SqfliteTestContext context) {
         } finally {
           await db.close();
         }
-      });
+      }, skip: !context.supportsManualTransaction);
 
       test('manual transaction rollback', () async {
         var path = await context.initDeleteDb('savepoint_manual_rollback.db');
@@ -992,7 +992,7 @@ void run(SqfliteTestContext context) {
         } finally {
           await db.close();
         }
-      });
+      }, skip: !context.supportsManualTransaction);
 
       test('manual transaction closed without commit', () async {
         var path = await context.initDeleteDb('savepoint_manual_close.db');
@@ -1007,8 +1007,13 @@ void run(SqfliteTestContext context) {
         } finally {
           await db.close();
         }
-      });
+      }, skip: !context.supportsManualTransaction);
 
+      // The two bare SAVEPOINT tests below rely, on Android, on the defaults
+      // (WAL off, one worker thread): an outermost SAVEPOINT is not detected
+      // as entering a transaction, so the database is not pinned to a worker
+      // thread, and with WAL on a SELECT could go to another connection and
+      // miss the uncommitted rows.
       test('no transaction', () async {
         // The outermost savepoint starts a transaction, its RELEASE commits.
         var path = await context.initDeleteDb('savepoint_no_txn.db');
@@ -1030,7 +1035,7 @@ void run(SqfliteTestContext context) {
         } finally {
           await db.close();
         }
-      });
+      }, skip: !context.supportsManualTransaction);
 
       test('no transaction closed without release', () async {
         // ROLLBACK TO does not end the transaction of the outermost savepoint.
@@ -1049,7 +1054,7 @@ void run(SqfliteTestContext context) {
         } finally {
           await db.close();
         }
-      });
+      }, skip: !context.supportsManualTransaction);
 
       Future<void> rollbackToUnknown(DatabaseExecutor executor) async {
         await insert(executor, 2);
@@ -1094,7 +1099,7 @@ void run(SqfliteTestContext context) {
         } finally {
           await db.close();
         }
-      });
+      }, skip: !context.supportsManualTransaction);
 
       test('transaction rolled back by SQLite', () async {
         var path = await context.initDeleteDb('savepoint_txn_or_rollback.db');
@@ -1120,7 +1125,8 @@ void run(SqfliteTestContext context) {
         } finally {
           await db.close();
         }
-      });
+        // sqlite_async (ffi_async) does not report transaction_closed yet.
+      }, skip: !context.supportsTransactionClosedDetection);
 
       test('manual transaction rolled back by SQLite', () async {
         var path = await context.initDeleteDb(
@@ -1146,7 +1152,7 @@ void run(SqfliteTestContext context) {
         } finally {
           await db.close();
         }
-      });
+      }, skip: !context.supportsManualTransaction);
     });
 
     test('throw in transaction', () async {

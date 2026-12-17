@@ -43,6 +43,10 @@ class SqfliteFfiAsyncTestContext extends SqfliteLocalTestContext {
   /// Not supported yet (it needs a transaction kept open across calls).
   @override
   bool get supportsOnDowngradeDelete => false;
+
+  /// Not detected yet: sqlite_async's own error, not transaction_closed.
+  @override
+  bool get supportsTransactionClosedDetection => false;
 }
 
 var ffiAsyncTestContext = SqfliteFfiAsyncTestContext();
