@@ -108,6 +108,11 @@ jobs:
           channel: ${{ matrix.flutter }}
       - run: flutter --version
       - run: flutter pub get
+      - run: dart run tool/flutter_create.dart
+      # The pods and the Xcode build before the simulator boots: on a fresh
+      # machine, the Xcode build settings asked for the simulator just booted
+      # (its first boot migrates for minutes) were not found in time
+      - run: flutter build ios --simulator --debug -t integration_test/sqflite_plugin_test.dart
       # Boots an iPhone simulator of the latest iOS runtime of the runner
       - run: dart run tool/run_integration_tests_ios_simulator.dart
 
