@@ -3,19 +3,21 @@ name: sqflite-common-ffi-async-test-suite
 description: >-
   Use when testing package:sqflite_common_ffi_async (the sqlite_async based
   sqflite DatabaseFactory) against the shared sqflite suite with
-  sqflite_common_ffi_async_test: runFfiAsyncTests(context),
-  the all: true full-suite switch, building the SqfliteTestContext
-  (SqfliteLocalTestContext, supportsConcurrentRead, supportsUri),
-  databaseFactoryFfiAsync / databaseFactoryFfiAsyncTest, which
-  sqflite_common_test suites are known to pass or fail, and @TestOn('vm').
+  sqflite_common_ffi_async_test: runFfiAsyncTests(context) (the whole
+  shared suite), building the SqfliteTestContext (SqfliteLocalTestContext and
+  the flags of what sqlite_async cannot do: supportsInvokeMethod,
+  supportsManualTransaction, supportsMultipleStatements, supportsLockWarning,
+  supportsForeignKeysPragma, supportsOnDowngradeDelete, supportsConcurrentRead,
+  supportsUri), databaseFactoryFfiAsync / databaseFactoryFfiAsyncTest, and
+  @TestOn('vm').
 ---
 
 # Shared test suite for the ffi async factory (sqflite_common_ffi_async_test)
 
 `sqflite_common_ffi_async_test` is a thin runner over `sqflite_common_test`: it
-knows which parts of the shared sqflite suite `sqflite_common_ffi_async`
-currently passes and exposes them as a single call,
-`runFfiAsyncTests(context)`.
+runs the whole shared sqflite suite on `sqflite_common_ffi_async` as a single
+call, `runFfiAsyncTests(context)`. What sqlite_async cannot do is skipped by
+the flags of the test context.
 
 ## Guidelines
 
@@ -36,26 +38,28 @@ currently passes and exposes them as a single call,
   `SqfliteLocalTestContext`; `sqflite_common_ffi_async` for the factory.
 * Single entry point:
   `package:sqflite_common_ffi_async_test/all_test.dart` exports
-  `runFfiAsyncTests(SqfliteTestContext context, {bool all = false})`. Call it
-  at `main()` level, never inside `test()` or `setUp()`. Everything it defines
-  lands in a `group('all', ...)`.
-* Default run (`all` left to `false`) declares the suites known to pass:
-  `database_factory_test`, `doc_test` (with `noLoggerTest: true`), `batch_test`
-  (`noManualTransactionTest: true`), `exp_test` (`noMultipleStatement: true`),
-  `slow_test`, `type_test`, `statement_test`, `raw_test`, `issue_test` and
-  `walTests`. This is the CI run.
-* `runFfiAsyncTests(context, all: true)` additionally declares the whole
-  shared suite (`protocol_test`, `service_impl_test`, `open_test`,
-  `open_flutter_test`, `exception_test`,
-  `transaction_test`, the unrestricted `doc_test`/`batch_test`/`exp_test`...).
-  Those still have known failures (logger, protocol, exception parsing,
-  delete/exists edge cases): use it in a separate `*_all` test file to
-  investigate, not as the gate.
+  `runFfiAsyncTests(SqfliteTestContext context)`. Call it at `main()` level,
+  never inside `test()` or `setUp()`. It declares the whole shared suite
+  (`sqflite_common_test` `all_test.dart`) in a `group('all', ...)`.
 * Build the context with `SqfliteLocalTestContext` from
-  `package:sqflite_common_test/sqflite_test.dart`, and set the two flags that
-  differ for this implementation: `supportsConcurrentRead => true` (it is the
-  only sqflite factory with a read pool) and `supportsUri => false` (no `file:`
-  uri paths, unlike `databaseFactoryFfi`).
+  `package:sqflite_common_test/sqflite_test.dart`, and set the flags that
+  differ for this implementation (all `true` by default):
+  * `supportsConcurrentRead => true`: reads run on a pool, not blocked by a
+    write transaction.
+  * `supportsUri => false`: no `file:` uri paths, unlike `databaseFactoryFfi`.
+  * `supportsForeignKeysPragma => false`: every statement runs in a
+    transaction, where SQLite ignores `PRAGMA foreign_keys = ON`.
+  * `supportsInvokeMethod => false`: no sqflite method protocol
+    (`invokeMethod`), which the protocol, service and logger tests intercept.
+  * `supportsManualTransaction => false`: no `BEGIN` run by `execute` and
+    ended by a later call.
+  * `supportsMultipleStatements => false`: one statement per `execute`.
+  * `supportsLockWarning => false`: a database call made from a transaction
+    action fails at once (a `LockError`) instead of waiting for it.
+  * `supportsOnDowngradeDelete => false`: `onDatabaseDowngradeDelete` is not
+    supported yet (it needs a transaction kept open across calls).
+* The busy commit tests skip themselves in WAL journal mode (the sqlite_async
+  default): a reader does not block a COMMIT there.
 * Factory: `databaseFactoryFfiAsync` from
   `package:sqflite_common_ffi_async/sqflite_ffi_async.dart`;
   `databaseFactoryFfiAsyncTest` is the same implementation with a separate tag
@@ -74,7 +78,7 @@ currently passes and exposes them as a single call,
 
 ## Examples
 
-### Standard suite run (CI)
+### Suite run (CI)
 
 ```dart
 @TestOn('vm')
@@ -94,34 +98,28 @@ class SqfliteFfiAsyncTestContext extends SqfliteLocalTestContext {
 
   @override
   bool get supportsUri => false;
+
+  @override
+  bool get supportsForeignKeysPragma => false;
+
+  @override
+  bool get supportsInvokeMethod => false;
+
+  @override
+  bool get supportsManualTransaction => false;
+
+  @override
+  bool get supportsMultipleStatements => false;
+
+  @override
+  bool get supportsLockWarning => false;
+
+  @override
+  bool get supportsOnDowngradeDelete => false;
 }
 
 void main() {
   runFfiAsyncTests(SqfliteFfiAsyncTestContext());
-}
-```
-
-### Full suite, with known failures, in its own file and databases path
-
-```dart
-@TestOn('vm')
-library;
-
-import 'package:sqflite_common_ffi_async/sqflite_ffi_async.dart';
-import 'package:sqflite_common_ffi_async_test/all_test.dart';
-import 'package:sqflite_common_test/sqflite_test.dart';
-import 'package:test/test.dart';
-
-final _factory = databaseFactoryFfiAsyncTest;
-
-Future<void> main() async {
-  var dbsPath = await _factory.getDatabasesPath();
-  await _factory.setDatabasesPath('${dbsPath}_ffi_async_all');
-
-  runFfiAsyncTests(
-    SqfliteLocalTestContext(databaseFactory: _factory),
-    all: true,
-  );
 }
 ```
 
@@ -138,9 +136,8 @@ import 'package:sqflite_common_test/transaction_test.dart' as transaction_test;
 import 'package:test/test.dart';
 
 void main() {
-  var context = SqfliteLocalTestContext(
-    databaseFactory: databaseFactoryFfiAsync,
-  );
+  // The context of the suite run above, with its flags.
+  var context = SqfliteFfiAsyncTestContext();
   raw_test.run(context);
   transaction_test.run(context);
 }

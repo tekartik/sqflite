@@ -1,8 +1,6 @@
 @TestOn('vm')
 library;
 
-// ignore: unused_import
-import 'package:sqflite_common_test/all_test.dart' as all;
 import 'package:sqflite_common_test/sqflite_test.dart';
 import 'package:sqflite_common_ffi_async/sqflite_ffi_async.dart';
 import 'package:sqflite_common_ffi_async_test/all_test.dart';
@@ -26,6 +24,25 @@ class SqfliteFfiAsyncTestContext extends SqfliteLocalTestContext {
   /// ignores `PRAGMA foreign_keys = ON`.
   @override
   bool get supportsForeignKeysPragma => false;
+
+  /// Its databases call sqlite_async directly.
+  @override
+  bool get supportsInvokeMethod => false;
+
+  /// sqlite_async runs every statement in a transaction of its own.
+  @override
+  bool get supportsManualTransaction => false;
+
+  @override
+  bool get supportsMultipleStatements => false;
+
+  /// sqlite_async fails a call waiting for the transaction it is made from.
+  @override
+  bool get supportsLockWarning => false;
+
+  /// Not supported yet (it needs a transaction kept open across calls).
+  @override
+  bool get supportsOnDowngradeDelete => false;
 }
 
 var ffiAsyncTestContext = SqfliteFfiAsyncTestContext();
