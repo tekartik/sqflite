@@ -9,6 +9,7 @@
   * an open error is an `open_failed` error (`isOpenFailedError()`),
   * `close` lets the calls in progress complete (they were aborted), except when called from a
     transaction action.
+* Requires `sqflite_common` 2.5.19 (`ROLLBACK TO` a savepoint keeps the transaction open).
 
 ## 1.0.5
 
