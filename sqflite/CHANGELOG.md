@@ -1,3 +1,11 @@
+## 2.4.8
+
+* With sqflite_android 2.4.8 and sqflite_common 2.5.19: `ROLLBACK TO` a savepoint keeps the
+  transaction open (before Android 9 it rolled back the whole transaction), on Android calls made
+  during a transaction are answered when the database is closed right after it
+* Documentation: transactions and savepoints (`doc/transactions.md`), never run `BEGIN`, `COMMIT`
+  or `ROLLBACK` yourself, the differences between the implementations
+
 ## 2.4.7
 
 * With sqflite_common 2.5.18: `deleteDatabase` refuses an empty path, `openDatabase` refuses a
