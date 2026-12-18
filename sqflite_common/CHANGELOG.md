@@ -1,3 +1,10 @@
+## 2.5.19
+
+* `ROLLBACK TO` a savepoint (`ROLLBACK [TRANSACTION] TO [SAVEPOINT] name`) is no longer seen as
+  the end of the transaction: closing the database rolls back the transaction still open, and with
+  ffi a rollback done by SQLite itself is detected again (the next calls of the transaction fail
+  instead of running outside of it) (#1226, thanks to sikhunit10)
+
 ## 2.5.18+1
 
 * `END` / `END TRANSACTION` in a raw execute or a batch is seen as leaving a transaction, like
